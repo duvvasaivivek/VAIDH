@@ -25,18 +25,41 @@ def index_path(root: Path, corpus: Corpus) -> Path:
     return root / '.vaidh' / f'dense-{MODEL_REVISION[:12]}-{corpus.fingerprint}.npy'
 
 
+def model_snapshot(download: bool = False) -> Path:
+    from huggingface_hub import snapshot_download
+    from huggingface_hub.errors import LocalEntryNotFoundError
+
+    try:
+        snapshot = Path(snapshot_download(
+            MODEL_NAME, revision=MODEL_REVISION, local_files_only=not download,
+            allow_patterns=('*.json', '*.txt', 'model.safetensors'),
+        ))
+    except LocalEntryNotFoundError as error:
+        raise FileNotFoundError('The local MiniLM model is missing. Run python -m vaidh.search_index --download.') from error
+    if not all((snapshot / name).is_file() for name in ('config.json', 'model.safetensors', 'tokenizer.json',
+                                                       '1_Pooling/config.json')):
+        raise FileNotFoundError('The local MiniLM model is incomplete. Run python -m vaidh.search_index --download.')
+    return snapshot
+
+
+def dense_available(root: Path, corpus: Corpus) -> bool:
+    if not index_path(root, corpus).is_file():
+        return False
+    try:
+        model_snapshot()
+    except (FileNotFoundError, ImportError):
+        return False
+    return True
+
+
 class Encoder:
     def __init__(self, download: bool = False, device: str = 'cpu'):
+        snapshot = model_snapshot(download)
         import torch
-        from huggingface_hub import snapshot_download
         from sentence_transformers import SentenceTransformer
 
         torch.set_num_threads(min(4, torch.get_num_threads()))
-        snapshot = snapshot_download(
-            MODEL_NAME, revision=MODEL_REVISION, local_files_only=not download,
-            allow_patterns=('*.json', '*.txt', 'model.safetensors'),
-        )
-        self.model = SentenceTransformer(snapshot, device=device, local_files_only=True)
+        self.model = SentenceTransformer(str(snapshot), device=device, local_files_only=True)
         self.lock = Lock()
 
     def encode(self, texts: list[str], progress: bool = False) -> np.ndarray:
@@ -59,6 +82,7 @@ def prepare(root: Path, corpus: Corpus, download: bool = False, rebuild: bool = 
     path = index_path(root, corpus)
     if path.is_file() and not rebuild:
         _read_vectors(path, corpus)
+        model_snapshot(download)
         return path
     path.parent.mkdir(exist_ok=True)
     vectors = Encoder(download=download, device=device).encode(

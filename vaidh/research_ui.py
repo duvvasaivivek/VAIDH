@@ -14,7 +14,7 @@ from vaidh.evaluate_search import REPORT_PATH
 from vaidh.legal_graph import GRAPH_CASES, SECTION_SOURCES, GraphPath, LegalGraph
 from vaidh.pdf import extract_page, render_page
 from vaidh.search import METHODS, Filters, Passage
-from vaidh.search_index import index_path, load_corpus, open_index
+from vaidh.search_index import dense_available, index_path, load_corpus, open_index
 
 
 LOG = logging.getLogger(__name__)
@@ -78,6 +78,9 @@ def _form(root: Path, catalog: Catalog, matter: str | None, corpus) -> None:
         inputs.append('Client A petition')
     input_type = st.radio('Question source', inputs, horizontal=True, key=f'legal-input-{matter}')
     dense_path = index_path(root, corpus)
+    available_methods = METHODS if dense_available(root, corpus) else ('Sparse',)
+    if len(available_methods) == 1:
+        st.caption('Dense and Hybrid need the local MiniLM model and index. Run python -m vaidh.search_index --download.')
     with st.form('legal-search'):
         if input_type == 'Typed question':
             question = st.text_input('Research question', max_chars=500, key=f'legal-query-{matter}')
@@ -90,8 +93,8 @@ def _form(root: Path, catalog: Catalog, matter: str | None, corpus) -> None:
         else:
             st.caption('The app derives the question from the petition and searches the shared library.')
         first, second = st.columns(2)
-        method = first.selectbox('Search method', list(METHODS), index=2 if dense_path.is_file() else 0)
-        use_graph = second.checkbox('Compare graph off and on (Hybrid)', value=False)
+        method = first.selectbox('Search method', available_methods, index=len(available_methods) - 1)
+        use_graph = second.checkbox('Compare graph off and on (Hybrid)', value=False, disabled=len(available_methods) == 1)
         if input_type == 'Typed question':
             with st.expander('Search filters'):
                 left, right = st.columns(2)

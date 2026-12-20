@@ -18,7 +18,18 @@ python -m venv .venv
 
 Open the local URL printed by Streamlit. Start in **Client A**, click a payment value to reveal its source, then select the corrected reply and use **Open original reply citation** to inspect the earlier version. **Shared PDFs** contains the four assigned public pages and a button to import the supplied Hindi duplicate.
 
-Install Tesseract separately for OCR. Make `tesseract` available on `PATH` or set `VAIDH_TESSERACT` to the full executable path before launching Streamlit. `tesseract --list-langs` should list `eng` and `hin`. In the source viewer, **Automatic** uses native text when it is readable and attempts OCR on blank or visibly damaged text. **Native** and **OCR** let you check the two methods manually.
+### English and Hindi OCR
+
+Run setup once from an internet-enabled terminal. It fetches the English and Hindi model files into `.vaidh/ocr/tessdata` and uses native Tesseract when available. With Node.js and npm available, it can also install Tesseract.js under `.vaidh/ocr/` without a system-wide Tesseract install. [Tesseract language data](https://tesseract-ocr.github.io/tessdoc/Data-Files.html) · [Tesseract.js local installation](https://github.com/naptha/tesseract.js/blob/master/docs/local-installation.md)
+
+```powershell
+.\.venv\Scripts\python.exe -m vaidh.setup_ocr
+.\.venv\Scripts\python.exe -m vaidh.evaluate_intake --ocr
+```
+
+For a manual download, save [eng.traineddata](https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/eng.traineddata) and [hin.traineddata](https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/hin.traineddata) to `.vaidh/ocr/tessdata/` and rerun setup. To use a native executable outside `PATH`, set `VAIDH_TESSERACT` to its full path. OCR runs locally on the page image. In the source viewer, choose **Automatic** for fallback on blank or damaged native text, or choose **OCR** to read the rendered page directly.
+
+With both local models installed, Vaidh uses Hindi first and English second on Hindi pages so it can read Latin invoice references. The two-page Tesseract.js benchmark recorded 0 edits in 318 reference characters for English (0% CER) and 2 edits in 307 for Hindi (0.65% CER). Both scans preserved the invoice reference, payment amounts, and negation. Character counts use Unicode NFC and collapsed whitespace.
 
 The bundled PDFs keep their manifest IDs and versions. New uploads and their aliases are held in the active Streamlit session. The payment extractor covers explicit English assertions and leaves missing dates blank.
 
@@ -45,7 +56,7 @@ Build the local dense index and run the benchmark from the repository root.
 .\.venv\Scripts\python.exe -m vaidh.evaluate_search
 ```
 
-On a fresh machine, add `--download` to the first command to fetch the pinned `sentence-transformers/all-MiniLM-L6-v2` snapshot. Indexing uses the CPU by default. Add `--device cuda` for index construction if your PyTorch installation and GPU support it. The app serves search on the CPU and can run Sparse search before the dense index is ready. Generated embeddings and evaluation output are stored in the ignored `.vaidh/` directory.
+Add `--download` to the first command to fetch the pinned `sentence-transformers/all-MiniLM-L6-v2` snapshot. This also restores a missing model when the embeddings already exist. Indexing uses the CPU by default. Add `--device cuda` for index construction if your PyTorch installation and GPU support it. The app serves search on the CPU and offers Sparse search when the dense model or index is unavailable. Generated embeddings and evaluation output are stored in the ignored `.vaidh/` directory.
 
 Open **Legal research** in Streamlit, then enter a question or select one of the supplied evaluation questions. In Client A, **Client A petition** derives a question from the PDF and searches the same public corpus. **Compare graph off and on** is available with Hybrid. Select an answer citation or passage to inspect its exact corpus text and the original physical PDF page where a source mapping exists.
 

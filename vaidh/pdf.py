@@ -1,8 +1,5 @@
 """Extract and render physical PDF pages, with optional local OCR."""
 
-import os
-import shutil
-import subprocess
 import unicodedata
 from contextlib import closing
 from dataclasses import dataclass
@@ -12,14 +9,11 @@ from threading import RLock
 import pypdfium2 as pdfium
 
 from vaidh.documents import Document, DocumentKey
+from vaidh.ocr import OcrError, recognize_png
 
 
 # PDFium's API is not thread-safe, including calls on separate documents.
 _PDFIUM_LOCK = RLock()
-
-
-class OcrError(RuntimeError):
-    pass
 
 
 @dataclass(frozen=True)
@@ -72,28 +66,7 @@ def _native_text(document: Document, page: int) -> str:
 
 
 def _ocr(document: Document, page: int) -> str:
-    tesseract = os.environ.get('VAIDH_TESSERACT') or shutil.which('tesseract')
-    if not tesseract:
-        raise OcrError('Tesseract was not found. Install it or set VAIDH_TESSERACT to its executable.')
-    language = {'en': 'eng', 'hi': 'hin'}[document.language]
-    try:
-        result = subprocess.run(
-            [tesseract, 'stdin', 'stdout', '-l', language],
-            input=render_page(document, page, dpi=300),
-            capture_output=True,
-            timeout=45,
-            check=False,
-        )
-    except subprocess.TimeoutExpired as error:
-        raise OcrError('Tesseract timed out reading this page.') from error
-    except OSError as error:
-        raise OcrError('Tesseract could not start. Check the configured executable.') from error
-    if result.returncode:
-        raise OcrError(f'Tesseract exited with code {result.returncode}. Check the {language} language data.')
-    text = result.stdout.decode('utf-8', errors='replace').strip()
-    if not text:
-        raise OcrError('Tesseract returned no text for this page.')
-    return text
+    return recognize_png(render_page(document, page, dpi=300), document.language)
 
 
 def _native_warning(text: str, language: str) -> str:
