@@ -1,0 +1,39 @@
+# Supplied assignment pack kept locally
+/data/
+/Applied_AI_Assignment.pdf
+/DATA_FORMAT.md
+/dataset_statistics.json
+/file_manifest.json
+
+# Python environments, bytecode, and packaging output
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+/build/
+/dist/
+
+# Test, lint, type-check, and coverage output
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.tox/
+.nox/
+.coverage
+.coverage.*
+/coverage.xml
+/htmlcov/
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+
+# Local editors and operating system files
+/.idea/
+/.vscode/
+.DS_Store
+Thumbs.db
+Desktop.ini
