@@ -9,6 +9,7 @@ from pypdfium2 import PdfiumError
 from vaidh.documents import Catalog, Document
 from vaidh.evidence import Field, entities, payment_claim
 from vaidh.pdf import OcrError, PageText, SourceSpan, extract_page, page_count, render_page
+from vaidh.research_ui import clear_research, show_research
 
 
 ROOT = Path(__file__).resolve().parent
@@ -18,6 +19,11 @@ LOG = logging.getLogger(__name__)
 
 def clear_source() -> None:
     st.session_state.pop('source_span', None)
+
+
+def clear_matter_context() -> None:
+    clear_source()
+    clear_research()
 
 
 def open_source(source: SourceSpan) -> None:
@@ -185,8 +191,12 @@ def main() -> None:
         st.session_state.page_cache = {}
         st.session_state.previews = {}
     catalog = st.session_state.catalog
-    scope = st.sidebar.radio('Evidence scope', list(SCOPES), on_change=clear_source)
+    scope = st.sidebar.radio('Evidence scope', list(SCOPES), on_change=clear_matter_context)
     matter = SCOPES[scope]
+    workspace = st.sidebar.radio('Workspace', ['Documents', 'Legal research'])
+    if workspace == 'Legal research':
+        show_research(ROOT, catalog, matter)
+        return
     st.sidebar.caption('New uploads stay in this session and scope.')
     import_panel(catalog, matter)
     try:

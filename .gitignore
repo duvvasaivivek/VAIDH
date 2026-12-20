@@ -4,6 +4,7 @@
 /DATA_FORMAT.md
 /dataset_statistics.json
 /file_manifest.json
+/.vaidh/
 
 # Python environments, bytecode, and packaging output
 .venv/

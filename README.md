@@ -2,7 +2,7 @@
 
 Vaidh is a local applied AI project for legal document review and research. It is designed to help a user compare what parties say, find relevant material in a supplied legal corpus, and open the source behind each result.
 
-**Project status** — PDF intake, source viewing, and payment comparison are implemented. Legal search and model training are pending.
+**Project status** — PDF intake, payment comparison, and legal research are implemented. Passage reranker and meeting model training are pending.
 
 ## Development setup
 
@@ -35,6 +35,31 @@ If you have the supplied assessment pack, place its `data/` directory at the rep
 | `data/evaluation/` and `data/references/` | Search, OCR, and evidence-checking fixtures. |
 
 `data/required_inputs.json` defines the required PDFs and physical page numbers. The separately supplied `DATA_FORMAT.md` describes the record schemas and source offsets.
+
+## Legal research
+
+Build the local dense index and run the benchmark from the repository root.
+
+```powershell
+.\.venv\Scripts\python.exe -m vaidh.search_index
+.\.venv\Scripts\python.exe -m vaidh.evaluate_search
+```
+
+On a fresh machine, add `--download` to the first command to fetch the pinned `sentence-transformers/all-MiniLM-L6-v2` snapshot. Indexing uses the CPU by default. Add `--device cuda` for index construction if your PyTorch installation and GPU support it. The app serves search on the CPU and can run Sparse search before the dense index is ready. Generated embeddings and evaluation output are stored in the ignored `.vaidh/` directory.
+
+Open **Legal research** in Streamlit, then enter a question or select one of the supplied evaluation questions. In Client A, **Client A petition** derives a question from the PDF and searches the same public corpus. **Compare graph off and on** is available with Hybrid. Select an answer citation or passage to inspect its exact corpus text and the original physical PDF page where a source mapping exists.
+
+Sparse uses BM25, Dense uses normalized MiniLM embeddings, and Hybrid combines their ranks using reciprocal rank fusion. Court, date, and document-type filters apply before ranking and to graph results. A court or date constraint excludes a record with unknown metadata for that constraint. The ten-case evaluation matches a retrieved passage by document ID and text hash, with at least half the reference span covered. It saves top-five results and computes Recall@5 and MRR@5. Graph evaluation uses Q01, Q08, and Q09 with one ten-record graph. The extractive answers show exact source excerpts and can leave a question unanswered when the retrieved passages provide too little evidence.
+
+The full index covers 244 records and 1,000,000 words across 8,795 passages. The ten-case run produced these results.
+
+| Method | Recall@5 | MRR@5 |
+| --- | ---: | ---: |
+| Sparse | 0.500 | 0.433 |
+| Dense | 0.300 | 0.300 |
+| Hybrid | 0.550 | 0.360 |
+
+With the graph enabled, mean MRR@5 on the three graph cases rose from 0.400 to 0.500 and Recall@5 stayed at 0.667. The supporting passage for Q01 moved from fifth to second. In Q08, all methods ranked the expected judgment first, but none of their top five passages covered half the reference span. The per-case rankings and source offsets are saved to `.vaidh/search-evaluation.json`.
 
 ## Intake checks
 

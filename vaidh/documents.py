@@ -34,6 +34,8 @@ class Catalog:
         self.by_content: dict[tuple[str | None, str], Document] = {}
         self.required = json.loads(self.read_input('data/required_inputs.json'))
         manifest = json.loads(self.read_input('data/document_manifest.json'))
+        self._public_manifest = {row['path']: row for row in manifest['public_raw_documents']}
+        self._pdf_references: dict[str, Document] = {}
         samples = {row['path']: row for row in self.required['pdf_processing_samples']}
         for row in manifest['public_raw_documents']:
             if row['path'] in samples:
@@ -51,12 +53,15 @@ class Catalog:
         return path.read_bytes()
 
     def _load(self, row: dict, pages: tuple[int, ...]) -> None:
+        self._register(self._read_document(row, pages))
+
+    def _read_document(self, row: dict, pages: tuple[int, ...]) -> Document:
         content = self.read_input(row['path'])
         digest = sha256(content).hexdigest()
         if digest != row['sha256']:
             raise ValueError(f"Source checksum differs from the manifest for {Path(row['path']).name}.")
         filename = Path(row['path']).name
-        document = Document(
+        return Document(
             key=DocumentKey(row.get('matter_id'), row['document_id'], row['version_id']),
             filename=filename,
             title=row.get('title', filename),
@@ -67,7 +72,17 @@ class Catalog:
             revision_of=row.get('revision_of'),
             active_at_start=row.get('active_at_start', True),
         )
-        self._register(document)
+
+    def reference_pdf(self, digest: str) -> Document:
+        if digest in self._pdf_references:
+            return self._pdf_references[digest]
+        for entry in self.required['source_references']:
+            row = self._public_manifest[entry['path']]
+            if row['sha256'] == digest:
+                document = self._read_document(row, tuple(entry['clean_extract_pages']))
+                self._pdf_references[digest] = document
+                return document
+        raise KeyError('No supplied public PDF matches the corpus source.')
 
     def _register(self, document: Document) -> None:
         if document.key in self.documents:
