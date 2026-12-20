@@ -1,0 +1,202 @@
+"""Vaidh's local document intake and evidence-review UI."""
+
+import logging
+from pathlib import Path
+
+import streamlit as st
+from pypdfium2 import PdfiumError
+
+from vaidh.documents import Catalog, Document
+from vaidh.evidence import Field, entities, payment_claim
+from vaidh.pdf import OcrError, PageText, SourceSpan, extract_page, page_count, render_page
+
+
+ROOT = Path(__file__).resolve().parent
+SCOPES = {'Client A': 'matter-a', 'Client B': 'matter-b', 'Shared PDFs': None}
+LOG = logging.getLogger(__name__)
+
+
+def clear_source() -> None:
+    st.session_state.pop('source_span', None)
+
+
+def open_source(source: SourceSpan) -> None:
+    st.session_state.source_span = source
+
+
+def get_page(document: Document, page: int, mode: str = 'Automatic') -> PageText:
+    key = (document.key, page, mode)
+    cache = st.session_state.page_cache
+    if key in cache:
+        return cache[key]
+    result = extract_page(document, page, mode)
+    if not result.warning:
+        cache[key] = result
+    return result
+
+
+def field_button(column, field: Field, key: str) -> None:
+    value = field.value or 'Missing'
+    if field.source is None:
+        column.write(value)
+    else:
+        column.button(value, key=key, on_click=open_source, args=(field.source,))
+
+
+def compare_payments(catalog: Catalog, matter: str) -> None:
+    st.header('Payment comparison')
+    if matter == 'matter-a':
+        left = next(doc for doc in catalog.list_for(matter) if doc.key.document_id == 'matter-a-petition')
+        responses = [doc for doc in catalog.list_for(matter) if doc.key.document_id == 'matter-a-response']
+        initial = next(doc for doc in responses if doc.active_at_start)
+        versions = {doc.key.version: doc for doc in responses}
+        if 'active_reply' not in st.session_state:
+            st.session_state.active_reply = initial.key.version
+        version = st.selectbox(
+            'Reply used for comparison',
+            list(versions),
+            index=list(versions).index(st.session_state.active_reply),
+            format_func=lambda item: versions[item].filename,
+            key='reply_version',
+        )
+        st.session_state.active_reply = version
+        right = versions[version]
+        if right.key != initial.key:
+            previous_source = payment_claim(get_page(initial, 1)).date.source
+            if previous_source is not None:
+                st.button('Open original reply citation', on_click=open_source, args=(previous_source,))
+    else:
+        docs = {doc.key.document_id: doc for doc in catalog.list_for(matter)}
+        left, right = docs['matter-b-note'], docs['matter-b-response']
+
+    first, second = (payment_claim(get_page(document, 1)) for document in (left, right))
+    st.caption('The table records what each document asserts. Select a value to inspect its evidence.')
+    labels = st.columns([1, 2, 2, 1])
+    for column, title in zip(labels, ('Field', left.title, right.title, 'Comparison')):
+        column.markdown(f'**{title}**')
+    for name, label in (('status', 'Payment status'), ('amount', 'Amount'), ('date', 'Payment date')):
+        field, left_column, right_column, comparison = st.columns([1, 2, 2, 1])
+        field.write(label)
+        left_value, right_value = getattr(first, name), getattr(second, name)
+        field_button(left_column, left_value, f'left-{name}')
+        field_button(right_column, right_value, f'right-{name}')
+        if left_value.value and right_value.value:
+            comparison.write('Agree' if left_value.value == right_value.value else 'Conflict')
+        else:
+            comparison.write('Incomplete')
+
+
+def import_panel(catalog: Catalog, matter: str | None) -> None:
+    with st.expander('Import a PDF'):
+        language = st.radio('Language', ['en', 'hi'], format_func={'en': 'English', 'hi': 'Hindi'}.get,
+                            horizontal=True, key=f'import-language-{matter}')
+        file = st.file_uploader('PDF file', type=['pdf'], max_upload_size=25, key=f'upload-{matter}')
+        try:
+            if st.button('Import PDF', disabled=file is None, key=f'import-{matter}'):
+                content = file.getvalue()
+                pages = page_count(content)
+                if not pages:
+                    raise ValueError('The PDF is empty.')
+                document, duplicate = catalog.import_upload(file.name, content, matter, language, pages)
+                if duplicate:
+                    st.success(f'{file.name} matches {document.filename}. Both names refer to the same source.')
+                else:
+                    st.success(f'Imported {document.filename}.')
+            if matter is None and st.button('Import supplied Hindi duplicate'):
+                path = catalog.required['duplicate_check']['alias']
+                content = catalog.read_input(path)
+                original_path = catalog.required['duplicate_check']['original']
+                original = next(doc for doc in catalog.list_for(None) if doc.filename == Path(original_path).name)
+                if content != original.content:
+                    raise ValueError('The supplied alias differs from the original PDF.')
+                document, _ = catalog.import_upload(Path(path).name, content, None, 'hi', len(original.pages))
+                st.success(f'{Path(path).name} matches {document.filename}. Both names refer to the same source.')
+                st.code(document.digest, language=None)
+        except (OSError, PdfiumError, ValueError) as error:
+            LOG.warning('pdf_import failed (%s)', type(error).__name__)
+            st.error(f'PDF import failed. {error}')
+
+
+def show_page(catalog: Catalog, matter: str | None) -> None:
+    st.header('Source viewer')
+    documents = catalog.list_for(matter)
+    choices = {document.key: document for document in documents}
+    selected = st.selectbox('Document', list(choices), format_func=lambda key: choices[key].filename,
+                            key=f'document-{matter}', on_change=clear_source)
+    document = catalog.get(selected, matter)
+    page_number = st.selectbox('Physical page', document.pages, key=f'page-{document.digest}', on_change=clear_source)
+    mode = st.radio('Extraction method', ['Automatic', 'Native', 'OCR'], horizontal=True,
+                    key='extraction_method', on_change=clear_source)
+    source = st.session_state.get('source_span')
+    if source is not None:
+        document = catalog.get(source.page.key, matter)
+        page_number = source.page.page
+        page = source.page
+        st.button('Return to selected document', on_click=clear_source)
+    else:
+        try:
+            page = get_page(document, page_number, mode)
+        except OcrError as error:
+            LOG.warning('ocr_extract failed (%s)', type(error).__name__)
+            page = PageText(document.key, page_number, 'OCR', '', str(error))
+
+    st.subheader(f'{document.filename} · {document.key.version} · p. {page_number}')
+    st.caption(f'Document ID: {document.key.document_id}')
+    newer = catalog.newer_versions(document.key, matter)
+    if newer:
+        st.info(f'Newer copy available: {", ".join(version.filename for version in newer)}. This page shows the original version.')
+    if document.aliases:
+        st.caption('Also imported as ' + ', '.join(document.aliases))
+
+    original, extracted = st.columns(2)
+    preview_key = (document.key, page_number)
+    if preview_key not in st.session_state.previews:
+        st.session_state.previews[preview_key] = render_page(document, page_number)
+    original.image(st.session_state.previews[preview_key], caption='Original PDF page', width='stretch')
+    extracted.subheader(f'{page.method} text')
+    if page.warning:
+        extracted.warning(page.warning)
+    if source is not None:
+        extracted.markdown('**Cited passage**')
+        extracted.text(source.text)
+        extracted.caption(f'Character offsets {source.start}–{source.end} (end exclusive)')
+    if page.text:
+        with extracted.container(height=360):
+            st.text(page.text)
+    matches = entities(page)
+    if matches:
+        st.subheader('Extracted details')
+        for entity in matches:
+            st.button(f'{entity.label} · {" ".join(entity.source.text.split())}',
+                      key=f'entity-{page.key}-{page.page}-{entity.source.start}-{entity.label}',
+                      on_click=open_source, args=(entity.source,))
+
+
+def main() -> None:
+    st.set_page_config(page_title='Vaidh', layout='wide')
+    st.title('Vaidh')
+    if 'catalog' not in st.session_state:
+        try:
+            st.session_state.catalog = Catalog(ROOT)
+        except (OSError, ValueError, KeyError) as error:
+            LOG.warning('load_pack failed (%s)', type(error).__name__)
+            st.error('The local assessment pack could not be opened. Check the data directory and its manifests.')
+            st.stop()
+        st.session_state.page_cache = {}
+        st.session_state.previews = {}
+    catalog = st.session_state.catalog
+    scope = st.sidebar.radio('Evidence scope', list(SCOPES), on_change=clear_source)
+    matter = SCOPES[scope]
+    st.sidebar.caption('New uploads stay in this session and scope.')
+    import_panel(catalog, matter)
+    try:
+        if matter is not None:
+            compare_payments(catalog, matter)
+        show_page(catalog, matter)
+    except (PermissionError, PdfiumError, ValueError) as error:
+        LOG.warning('source_view failed (%s)', type(error).__name__)
+        st.error('The requested source could not be opened in this scope.')
+
+
+if __name__ == '__main__':
+    main()
