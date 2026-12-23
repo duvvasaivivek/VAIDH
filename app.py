@@ -8,6 +8,7 @@ from pypdfium2 import PdfiumError
 
 from vaidh.documents import Catalog, Document
 from vaidh.evidence import Field, entities, payment_claim
+from vaidh.meeting_ui import clear_meeting, show_meeting
 from vaidh.pdf import OcrError, PageText, SourceSpan, extract_page, page_count, render_page
 from vaidh.research_ui import clear_research, show_research
 
@@ -24,6 +25,7 @@ def clear_source() -> None:
 def clear_matter_context() -> None:
     clear_source()
     clear_research()
+    clear_meeting()
 
 
 def open_source(source: SourceSpan) -> None:
@@ -193,9 +195,12 @@ def main() -> None:
     catalog = st.session_state.catalog
     scope = st.sidebar.radio('Evidence scope', list(SCOPES), on_change=clear_matter_context)
     matter = SCOPES[scope]
-    workspace = st.sidebar.radio('Workspace', ['Documents', 'Legal research'])
+    workspace = st.sidebar.radio('Workspace', ['Documents', 'Legal research', 'Meeting minutes'])
     if workspace == 'Legal research':
         show_research(ROOT, catalog, matter)
+        return
+    if workspace == 'Meeting minutes':
+        show_meeting(ROOT, matter)
         return
     st.sidebar.caption('New uploads stay in this session and scope.')
     import_panel(catalog, matter)
@@ -203,6 +208,9 @@ def main() -> None:
         if matter is not None:
             compare_payments(catalog, matter)
         show_page(catalog, matter)
+        if matter == 'matter-a':
+            with st.expander('Client meeting minutes'):
+                show_meeting(ROOT, matter)
     except (PermissionError, PdfiumError, ValueError) as error:
         LOG.warning('source_view failed (%s)', type(error).__name__)
         st.error('The requested source could not be opened in this scope.')

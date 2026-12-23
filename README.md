@@ -2,7 +2,7 @@
 
 Vaidh is a local applied AI project for legal document review and research. It is designed to help a user compare what parties say, find relevant material in a supplied legal corpus, and open the source behind each result.
 
-**Project status** — PDF intake, payment comparison, legal research, and the passage reranker workflow are implemented. Meeting model training is pending.
+**Project status** — Phases 1–5 are implemented: PDF intake, payment comparison, legal research, passage reranking, and meeting-role fine-tuning with source-linked minutes. Phase 6 verification and submission work remains. The separate nine-case claim-support checker is still pending.
 
 ## Development setup
 
@@ -116,6 +116,50 @@ Development selected proximity-weighted Hybrid candidates with equal weight on t
 | Refined Hybrid | 0.550 | 0.403 |
 
 Refined Hybrid kept the Q10 match that the frozen lexical reranker lost. Q01 moved from fifth to second and Q03 from fifth to third relative to Hybrid. Mean public candidate-pool recall stayed at 0.750, with no matching reference span in the pools for Q02 and Q06. The full comparison is in `.vaidh/retrieval-refinement/window-public.json`.
+
+## Meeting intelligence (Phase 5)
+
+The meeting model reuses the pinned `sentence-transformers/all-MiniLM-L6-v2` pretrained transformer with an initialized 12-label classification head. Fine-tuning updates all 22,717,836 parameters, including the pretrained encoder; it does not train only a classifier on frozen embeddings. The initial model has the same pretrained encoder and randomly initialized head. [MiniLM model card](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) · [Transformers sequence classification](https://huggingface.co/docs/transformers/tasks/sequence_classification)
+
+```powershell
+# Restore the pinned base model if this is a fresh machine.
+.\.venv\Scripts\python.exe -m vaidh.search_index --download
+.\.venv\Scripts\python.exe -m vaidh.train_meetings --device cuda
+.\.venv\Scripts\python.exe -m vaidh.evaluate_meetings --device cuda
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+Use `--device cpu` (the default) when CUDA is unavailable. The app always runs meeting inference on the CPU. Install a compatible CUDA-enabled PyTorch build to use GPU training; the standard requirements are sufficient for CPU use. The recorded run used Python 3.10, PyTorch 2.11.0+cu128, Transformers 4.57.6 and an RTX 4050 Laptop GPU. No new model download was needed with the existing MiniLM cache. A fresh machine needs the pinned model download from the search setup above. The eight-epoch GPU training run took 164 seconds, excluding imports and model download; CPU runtime will differ.
+
+Training uses only the 80 training meetings / 3,893 spans, with development scoring on 10 meetings / 316 spans. Each input pairs the target span and its speaker with up to two preceding and two following spans (320 characters per side, at most 256 model tokens). IDs, split names, gold labels, annotation origins and reference outputs are never model features. Source checks verify transcript hashes, exact Unicode offsets, the supplied label mapping and disjoint scenario families.
+
+The fixed settings are seed 42, batch size 24, eight epochs, AdamW at `3e-5`, weight decay `0.01`, 10% warmup with linear decay, and cross-entropy loss weighted by inverse square-root training class frequency. The maximum development macro-F1 selects the checkpoint; the earlier epoch wins ties. Epoch 7 was frozen with development macro-F1 **0.7884** before public evaluation. The log records a nonzero update to pretrained word embeddings.
+
+| Model | Public macro-F1 | Meetings | Spans |
+| --- | ---: | ---: | ---: |
+| Initial pretrained encoder + initialized head | 0.0518 | 10 | 337 |
+| Fine-tuned contextual model | 0.8113 | 10 | 337 |
+
+Both evaluations use identical supplied span boundaries, context rules, architecture and label IDs. Macro-F1 always includes all 12 roles, with undefined scores set to zero. `.vaidh/meetings/evaluation.json` contains per-class precision, recall, F1, support and confusion matrices. The app's **Meeting model evaluation** panel shows both models and per-class scores.
+
+Open **Client A → Meeting minutes**, or expand **Client meeting minutes** below the document review. The app loads saved predictions when their transcript and model hashes match. **Re-run meeting model** loads the fine-tuned checkpoint locally and recomputes predictions. Each minute links to exact transcript text, speaker, turn, character offsets and source hash. **Predicted semantic roles** shows raw model predictions without reference labels. Changing evidence scope clears the meeting results and citation; Client B and Shared PDFs cannot open Client A's transcript or outputs.
+
+Minutes group exact excerpts by predicted role. Limited downstream rules recognize explicit `Decision:` statements and work explicitly recorded as an action in the same turn; raw model predictions and evaluation scores remain unchanged. Actions retain `Not stated` for missing owners/deadlines. Meera's bank-record work carries 10 April, Arjun's research note carries 11 April, the signed-certificate request has neither an assigned person nor a deadline, and the later table update has no deadline. The demand-letter suggestion remains a proposal beside the later decision withholding authorization. Explicit later cancellation/revision cues with shared subject words link both passages and preserve the original deadline when revised. Historical dates are shown as dates mentioned, not automatically assigned as action deadlines.
+
+Limitations: this is a small synthetic dataset with recurring templates. FACT, DOCUMENT_STATUS and DECISION were weaker classes (public F1 0.529, 0.579 and 0.533 respectively). Client A's less templated meeting includes errors: S009/S010's historical payment dates were predicted as DEADLINE; S033's explicitly unassigned action was predicted as RECOMMENDATION. Downstream source rules recover the explicit action recording without changing those predictions. Cross-turn owners/deadlines are deliberately not inferred, so an acceptance can appear separately from its original assignment. Revision/cancellation matching is conservative and may miss paraphrases or ambiguous references. Softmax confidence is not calibrated. Source excerpts remain necessary for review, and fictional legal references are research leads rather than verified law.
+
+Generated files remain in the ignored `.vaidh/meetings/` directory:
+
+| Path | Content |
+| --- | --- |
+| `initial/`, `model/` | Initial and selected fine-tuned safetensors checkpoints, configuration and tokenizer; about 91 MB per checkpoint. |
+| `training.json` | Seed, versions, input hashes, class mapping, settings, epoch losses, dev scores, selection and encoder-update evidence. |
+| `evaluation.json` | Before/after aggregate and per-class metrics over the same 337 spans. |
+| `predictions/assessment/` | Per-span initial/fine-tuned predictions and references for non-client evaluation meetings. |
+| `predictions/matter-a/` | Private Client A evaluation output and a separate predictions-only payload for the app. |
+| `minutes/assessment/`, `minutes/matter-a/` | Source-linked extractive minute exports, separated by scope. |
+
+For a fresh checkout, retain the supplied `data/` directory, install requirements, then run the commands above to reproduce these artifacts. Do not copy `.venv/` into a submission. Phase 6 still needs a fresh-copy check, performance measurements and final packaging; the claim-support checker is separate from meeting intelligence.
 
 ## Intake checks
 
