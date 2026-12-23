@@ -1,0 +1,658 @@
+[
+  {
+    "document_id": "sc-04aa1bcb8d622040",
+    "case_family_id": "family-944b723c7f066c92",
+    "text_sha256": "04aa1bcb8d62204019e9595ca2f641ef9ce6fc6cdd2e07618ae36bf0f9db581a",
+    "partition": "train",
+    "questions": [
+      {
+        "id": "R01",
+        "question": "What forum had jurisdiction over the employee’s claim that his November and December 1955 salary arrears passed to the Life Insurance Corporation?",
+        "pairs": [
+          {
+            "span": [
+              18071,
+              19021
+            ],
+            "kind": "relevant",
+            "reason": "The judgment applies Rule 12A to the 1955 arrears and places jurisdiction with the tribunal."
+          },
+          {
+            "span": [
+              7262,
+              8327
+            ],
+            "kind": "hard_negative",
+            "reason": "Discusses qualifying employment status and the power to constitute tribunals, without deciding the arrears forum."
+          },
+          {
+            "span": [
+              4756,
+              5741
+            ],
+            "kind": "negative",
+            "reason": "Describes the cheques and Ordinance takeover, without allocating jurisdiction."
+          }
+        ]
+      },
+      {
+        "id": "R02",
+        "question": "Who makes the final decision under Section 11(3) on whether an employee mainly worked in the insurer’s controlled business?",
+        "pairs": [
+          {
+            "span": [
+              7262,
+              8327
+            ],
+            "kind": "relevant",
+            "reason": "Identifies the Central Government as the final decision-maker on the stated employment questions."
+          },
+          {
+            "span": [
+              18071,
+              19021
+            ],
+            "kind": "hard_negative",
+            "reason": "Discusses a different jurisdiction under Rule 12A for liabilities of the transferred business."
+          },
+          {
+            "span": [
+              4756,
+              5741
+            ],
+            "kind": "negative",
+            "reason": "Explains the appointed day and management contracts under the earlier Ordinance."
+          }
+        ]
+      },
+      {
+        "id": "R03",
+        "question": "How much did the four cheques tendered to the employee total, and which salary months did they cover?",
+        "pairs": [
+          {
+            "span": [
+              4756,
+              5741
+            ],
+            "kind": "relevant",
+            "reason": "Gives the four-cheque total, the two 1955 salary months, and other dues."
+          },
+          {
+            "span": [
+              18747,
+              19640
+            ],
+            "kind": "hard_negative",
+            "reason": "Considers a later employment claim without describing the four cheques or their value."
+          },
+          {
+            "span": [
+              6112,
+              6967
+            ],
+            "kind": "negative",
+            "reason": "Defines transferred assets and liabilities rather than the factual payment tender."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "document_id": "sc-053834f2b5372087",
+    "case_family_id": "family-4e655fc38bcb1296",
+    "text_sha256": "053834f2b5372087dd9e4ec9b3d1cb4e1b90c5731937293c267169b4e35258b6",
+    "partition": "train",
+    "questions": [
+      {
+        "id": "R04",
+        "question": "Does Section 47 make a conveyance complete on the earlier date from which the registered deed can operate?",
+        "pairs": [
+          {
+            "span": [
+              10900,
+              11843
+            ],
+            "kind": "relevant",
+            "reason": "Distinguishes completion on registration from operation of the deed as of an earlier date."
+          },
+          {
+            "span": [
+              6960,
+              7847
+            ],
+            "kind": "hard_negative",
+            "reason": "Explains the registered-instrument requirement and the timing of a demand but omits Section 47’s retrospective operation."
+          },
+          {
+            "span": [
+              22221,
+              23084
+            ],
+            "kind": "negative",
+            "reason": "Recites the allocation of the house purchase money."
+          }
+        ]
+      },
+      {
+        "id": "R05",
+        "question": "On what date did the purchaser receive the registration office receipt from the sellers, and what did the purchaser pay then?",
+        "pairs": [
+          {
+            "span": [
+              5717,
+              6646
+            ],
+            "kind": "relevant",
+            "reason": "Gives the receipt handover date and says the purchaser paid the remaining price."
+          },
+          {
+            "span": [
+              8268,
+              9228
+            ],
+            "kind": "hard_negative",
+            "reason": "Gives registration and demand dates but omits the payment on handover of the receipt."
+          },
+          {
+            "span": [
+              10421,
+              11166
+            ],
+            "kind": "negative",
+            "reason": "Explains the legal effect of registration without describing the exchange."
+          }
+        ]
+      },
+      {
+        "id": "R06",
+        "question": "How much of the house price was left with the purchaser for payment to the previous mortgagee?",
+        "pairs": [
+          {
+            "span": [
+              22221,
+              23084
+            ],
+            "kind": "relevant",
+            "reason": "Quotes the deed’s allocation of 200 rupees to the prior mortgagee."
+          },
+          {
+            "span": [
+              24643,
+              25412
+            ],
+            "kind": "hard_negative",
+            "reason": "Discusses the total consideration and the intended time of possession, without the mortgage allocation."
+          },
+          {
+            "span": [
+              10900,
+              11843
+            ],
+            "kind": "negative",
+            "reason": "Concerns when registration and sale were complete, unrelated to the allocation."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "document_id": "sc-4c8cace8cb9f9370",
+    "case_family_id": "family-fafe7d6096376d4c",
+    "text_sha256": "4c8cace8cb9f9370450fc9f25bf02e533ae21df49e52f678ced4521265c30630",
+    "partition": "train",
+    "questions": [
+      {
+        "id": "R07",
+        "question": "What deadline did the Court set for decisions to reopen Anganwadi centres outside containment zones, and who could direct continued closure?",
+        "pairs": [
+          {
+            "span": [
+              32337,
+              33469
+            ],
+            "kind": "relevant",
+            "reason": "Gives the 31 January deadline and the State Disaster Management Authority exception."
+          },
+          {
+            "span": [
+              22378,
+              23386
+            ],
+            "kind": "hard_negative",
+            "reason": "The earlier guidance describes conditions for reopening but gives no court-ordered cutoff date or authority exception."
+          },
+          {
+            "span": [
+              10475,
+              11547
+            ],
+            "kind": "negative",
+            "reason": "Lists nutrition standards and meal types."
+          }
+        ]
+      },
+      {
+        "id": "R08",
+        "question": "How did Bihar provide the equivalent of take-home rations before it resumed distributing cereals?",
+        "pairs": [
+          {
+            "span": [
+              28197,
+              29223
+            ],
+            "kind": "relevant",
+            "reason": "States the interim bank-credit method and the subsequent distribution of cereals in Bihar."
+          },
+          {
+            "span": [
+              27457,
+              28537
+            ],
+            "kind": "hard_negative",
+            "reason": "Describes take-home rations and closures in other States, without Bihar’s interim payment method."
+          },
+          {
+            "span": [
+              6149,
+              7252
+            ],
+            "kind": "negative",
+            "reason": "Sets out nutritional entitlements rather than a State’s delivery arrangement."
+          }
+        ]
+      },
+      {
+        "id": "R09",
+        "question": "At what administrative level did the Court require a complaint redress mechanism for Anganwadi benefits?",
+        "pairs": [
+          {
+            "span": [
+              33136,
+              34169
+            ],
+            "kind": "relevant",
+            "reason": "Orders a complaint redress mechanism in each district."
+          },
+          {
+            "span": [
+              30487,
+              31318
+            ],
+            "kind": "hard_negative",
+            "reason": "Discusses oversight by district officers, without requiring a complaint redress mechanism."
+          },
+          {
+            "span": [
+              10475,
+              11547
+            ],
+            "kind": "negative",
+            "reason": "Provides calorie, protein, and meal categories rather than complaint handling."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "document_id": "sc-bc89bd32cd29067b",
+    "case_family_id": "family-1b1132c962cb677c",
+    "text_sha256": "bc89bd32cd29067b59e32d8b8bebe55c45cacfcae7bf1f92d1ff13ad7fbd581e",
+    "partition": "train",
+    "questions": [
+      {
+        "id": "R10",
+        "question": "Did attaining the separate paper minimums amount to clearing the 2012 National Eligibility Test under the Court’s reasoning?",
+        "pairs": [
+          {
+            "span": [
+              29326,
+              30416
+            ],
+            "kind": "relevant",
+            "reason": "Explains that the minimums were an initial step and that the final declared qualifying criteria governed clearing the test."
+          },
+          {
+            "span": [
+              9363,
+              10105
+            ],
+            "kind": "hard_negative",
+            "reason": "Describes the structure and marking of the exam papers without defining when a candidate cleared the test."
+          },
+          {
+            "span": [
+              4801,
+              5992
+            ],
+            "kind": "negative",
+            "reason": "Discusses different appointment qualifications and PhD exemptions."
+          }
+        ]
+      },
+      {
+        "id": "R11",
+        "question": "Under the supplementary NET criteria, how was the top seven per cent calculated and how were ties at the cutoff handled?",
+        "pairs": [
+          {
+            "span": [
+              16326,
+              17432
+            ],
+            "kind": "relevant",
+            "reason": "Describes discipline- and category-specific calculation and inclusion of all candidates tied at the cutoff."
+          },
+          {
+            "span": [
+              12889,
+              13746
+            ],
+            "kind": "hard_negative",
+            "reason": "Lists the original aggregate thresholds by category, without the top-seven-per-cent rule or tie treatment."
+          },
+          {
+            "span": [
+              4801,
+              5992
+            ],
+            "kind": "negative",
+            "reason": "Sets out academic recruitment qualifications unrelated to the supplementary cutoffs."
+          }
+        ]
+      },
+      {
+        "id": "R12",
+        "question": "How many compulsory questions were in Paper III of the June 2012 NET, and how many marks did each carry?",
+        "pairs": [
+          {
+            "span": [
+              9363,
+              10105
+            ],
+            "kind": "relevant",
+            "reason": "Specifies 75 compulsory Paper III questions with two marks each."
+          },
+          {
+            "span": [
+              7378,
+              8447
+            ],
+            "kind": "hard_negative",
+            "reason": "Announces conversion of Paper III to an objective format, without its question count or marks per item."
+          },
+          {
+            "span": [
+              30123,
+              31074
+            ],
+            "kind": "negative",
+            "reason": "Discusses judicial deference to academic expertise, unrelated to paper design."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "document_id": "sc-d3ea0c802db5c7b7",
+    "case_family_id": "family-c22f38fe36792af1",
+    "text_sha256": "d3ea0c802db5c7b7ebbba453a34448e1f2370b89a3c09d4ef5e8194485eb36b4",
+    "partition": "train",
+    "questions": [
+      {
+        "id": "R13",
+        "question": "What does the quoted Section 405 require concerning entrustment and dishonest use of the entrusted property?",
+        "pairs": [
+          {
+            "span": [
+              13434,
+              14522
+            ],
+            "kind": "relevant",
+            "reason": "Quotes the elements of entrustment or dominion and dishonest conversion, use, or disposal."
+          },
+          {
+            "span": [
+              20648,
+              21659
+            ],
+            "kind": "hard_negative",
+            "reason": "Discusses dishonesty in using a forged document under Section 471, without the entrustment element."
+          },
+          {
+            "span": [
+              4858,
+              5669
+            ],
+            "kind": "negative",
+            "reason": "Relates to presentation of cheques and subsequent demand notices."
+          }
+        ]
+      },
+      {
+        "id": "R14",
+        "question": "Why did the Court find no criminal conspiracy in the complaint about incorrect and unaccounted-for supplies?",
+        "pairs": [
+          {
+            "span": [
+              27335,
+              28400
+            ],
+            "kind": "relevant",
+            "reason": "Applies the offences and conspiracy provisions to the invoicing and returns allegations and finds no factual basis for conspiracy."
+          },
+          {
+            "span": [
+              11646,
+              12709
+            ],
+            "kind": "hard_negative",
+            "reason": "Notes that the Magistrate did not summon for conspiracy, without explaining why the supply allegations fail."
+          },
+          {
+            "span": [
+              4858,
+              5669
+            ],
+            "kind": "negative",
+            "reason": "Describes dishonoured cheques and service of notices."
+          }
+        ]
+      },
+      {
+        "id": "R15",
+        "question": "What may the Magistrate do under Section 200 when examining the complainant and witnesses to test the allegations before summons?",
+        "pairs": [
+          {
+            "span": [
+              30675,
+              31587
+            ],
+            "kind": "relevant",
+            "reason": "Specifies that the Magistrate may put questions to the complainant and witnesses when examining them."
+          },
+          {
+            "span": [
+              11646,
+              12709
+            ],
+            "kind": "hard_negative",
+            "reason": "States the sufficiency threshold for issuing summons but omits the power to question witnesses."
+          },
+          {
+            "span": [
+              4858,
+              5669
+            ],
+            "kind": "negative",
+            "reason": "Describes commercial cheques and notice delivery unrelated to examining witnesses."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "document_id": "sc-1834b6bd92570f3f",
+    "case_family_id": "family-447313ed3f5100bf",
+    "text_sha256": "1834b6bd92570f3fc9447098f801afd877f354809a03666b0a75b99e247bdcdd",
+    "partition": "validation",
+    "questions": [
+      {
+        "id": "R16",
+        "question": "In which annual report did the competing applicant say the 160-crore share investment was recorded?",
+        "pairs": [
+          {
+            "span": [
+              17194,
+              18263
+            ],
+            "kind": "relevant",
+            "reason": "Identifies UTCL’s 2012–13 annual report and the investment in shares."
+          },
+          {
+            "span": [
+              1979,
+              3042
+            ],
+            "kind": "hard_negative",
+            "reason": "Reports the alleged 160-crore figure without identifying the annual report where it was recorded."
+          },
+          {
+            "span": [
+              5498,
+              6526
+            ],
+            "kind": "negative",
+            "reason": "Describes proceedings over approval and State responses without citing an annual report."
+          }
+        ]
+      },
+      {
+        "id": "R17",
+        "question": "What prompted the 21 April 2014 show-cause notice challenging the original permission to transfer the mining lease?",
+        "pairs": [
+          {
+            "span": [
+              1979,
+              3042
+            ],
+            "kind": "relevant",
+            "reason": "Links the notice to replacement of the promised partner-directors after transfer approval."
+          },
+          {
+            "span": [
+              3516,
+              4514
+            ],
+            "kind": "hard_negative",
+            "reason": "Discusses the later decision rescinding the permission and a separate FIR, without explaining the earlier notice trigger."
+          },
+          {
+            "span": [
+              24678,
+              25699
+            ],
+            "kind": "negative",
+            "reason": "Discusses the general corporate veil doctrine without describing the notice."
+          }
+        ]
+      },
+      {
+        "id": "R18",
+        "question": "Apart from tax evasion, what public-interest circumstances did the Court cite for lifting the corporate veil?",
+        "pairs": [
+          {
+            "span": [
+              23972,
+              24980
+            ],
+            "kind": "relevant",
+            "reason": "Explains use of veil lifting to prevent evasion of legal obligations or welfare legislation where public interest is paramount."
+          },
+          {
+            "span": [
+              22523,
+              23580
+            ],
+            "kind": "hard_negative",
+            "reason": "Describes the two transactions and their apparent form without stating the broader public-interest grounds."
+          },
+          {
+            "span": [
+              5498,
+              6526
+            ],
+            "kind": "negative",
+            "reason": "Describes procedural history and allegations about the company’s shareholding."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "document_id": "sc-ee8007ded5bad133",
+    "case_family_id": "family-15eab486c7006cdc",
+    "text_sha256": "ee8007ded5bad1338473f9658bbed2d74eebb9ef19f35f592ecee9e0e873edf2",
+    "partition": "validation",
+    "questions": [
+      {
+        "id": "R19",
+        "question": "Which three conditions did the substituted Section 4 require before transaction value governed the excise assessment?",
+        "pairs": [
+          {
+            "span": [
+              9952,
+              10911
+            ],
+            "kind": "relevant",
+            "reason": "Lists sole price consideration, an unrelated buyer, and delivery at the time and place of removal."
+          },
+          {
+            "span": [
+              3304,
+              4197
+            ],
+            "kind": "hard_negative",
+            "reason": "Records an argument about which wholesale price applies, without stating the three statutory conditions."
+          },
+          {
+            "span": [
+              0,
+              1058
+            ],
+            "kind": "negative",
+            "reason": "Describes the prior tribunal order and amounts demanded under other provisions."
+          }
+        ]
+      },
+      {
+        "id": "R20",
+        "question": "What clause did the processor rely on to deny agency, and what did that clause say about contracting in Heinz’s name?",
+        "pairs": [
+          {
+            "span": [
+              6071,
+              7028
+            ],
+            "kind": "relevant",
+            "reason": "Identifies clause 22 and the express prohibition on the processor contracting in or on behalf of Heinz’s name."
+          },
+          {
+            "span": [
+              3304,
+              4197
+            ],
+            "kind": "hard_negative",
+            "reason": "Presents the opposing principal-agent argument and cites other clauses, without the requested prohibition."
+          },
+          {
+            "span": [
+              12689,
+              13530
+            ],
+            "kind": "negative",
+            "reason": "Discusses whether earlier textile processes were manufacture, unrelated to this agreement."
+          }
+        ]
+      }
+    ]
+  }
+]

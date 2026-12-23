@@ -9,7 +9,7 @@ from vaidh.answers import cited_answer, petition_question
 from vaidh.documents import Catalog, DocumentKey
 from vaidh.legal_graph import GRAPH_CASES, LegalGraph
 from vaidh.pdf import extract_page
-from vaidh.search import METHODS, Filters, Hit, Passage
+from vaidh.search import METHODS, Corpus, Filters, Hit, Passage
 from vaidh.search_index import load_corpus, open_index
 
 
@@ -46,15 +46,12 @@ def _results(hits: list[Hit]) -> list[dict]:
             for rank, hit in enumerate(hits[:5], 1)]
 
 
-def _mean_rows(rows: list[dict]) -> dict[str, float]:
+def mean_metrics(rows: list[dict]) -> dict[str, float]:
     return {key: mean(row[key] for row in rows) for key in ('recall_at_5', 'mrr_at_5')}
 
 
-def evaluate(root: Path) -> dict:
+def public_cases(root: Path, corpus: Corpus):
     catalog = Catalog(root)
-    corpus = load_corpus(root)
-    index = open_index(root, corpus)
-    graph = LegalGraph(corpus)
     queries = [json.loads(line) for line in catalog.read_input('data/evaluation/retrieval_queries.jsonl').splitlines()]
     references = {
         row['query_id']: row['relevant_passages']
@@ -67,10 +64,7 @@ def evaluate(root: Path) -> dict:
             if span != reference['exact_text'] or record.text_sha256 != reference['text_sha256']:
                 raise ValueError(f'Reference passages no longer align with {record.document_id}.')
 
-    cases = []
-    graph_cases = []
     for row in queries:
-        query_id = row['query_id']
         if row['input_type'] == 'petition':
             key = DocumentKey(row['matter_id'], row['input_document_id'], 'v1')
             petition = catalog.get(key, row['matter_id'])
@@ -79,9 +73,18 @@ def evaluate(root: Path) -> dict:
                 raise ValueError('The petition did not yield a legal research question.')
         else:
             question = row['question']
-        filters = Filters.from_query(row)
+        yield row, question, Filters.from_query(row), references[row['query_id']]
+
+
+def evaluate(root: Path) -> dict:
+    corpus = load_corpus(root)
+    index = open_index(root, corpus)
+    graph = LegalGraph(corpus)
+    cases = []
+    graph_cases = []
+    for row, question, filters, expected in public_cases(root, corpus):
+        query_id = row['query_id']
         ranked = index.rank(question, filters)
-        expected = references[query_id]
         results = {method: dict(score(ranked[method], expected), top_5=_results(ranked[method])) for method in METHODS}
         cases.append({'query_id': query_id, 'input_type': row['input_type'], 'results': results})
         if query_id in GRAPH_CASES:
@@ -103,11 +106,11 @@ def evaluate(root: Path) -> dict:
         'corpus_fingerprint': corpus.fingerprint,
         'matching': 'Same document ID and text hash, covering at least half the reference span',
         'cases': cases,
-        'mean': {method: _mean_rows([case['results'][method] for case in cases]) for method in METHODS},
+        'mean': {method: mean_metrics([case['results'][method] for case in cases]) for method in METHODS},
         'graph': {
             'record_ids': graph.record_ids,
             'cases': graph_cases,
-            'mean': {mode: _mean_rows([case[mode] for case in graph_cases]) for mode in ('off', 'on')},
+            'mean': {mode: mean_metrics([case[mode] for case in graph_cases]) for mode in ('off', 'on')},
         },
     }
 

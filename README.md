@@ -2,7 +2,7 @@
 
 Vaidh is a local applied AI project for legal document review and research. It is designed to help a user compare what parties say, find relevant material in a supplied legal corpus, and open the source behind each result.
 
-**Project status** — PDF intake, payment comparison, and legal research are implemented. Passage reranker and meeting model training are pending.
+**Project status** — PDF intake, payment comparison, legal research, and the passage reranker workflow are implemented. Meeting model training is pending.
 
 ## Development setup
 
@@ -71,6 +71,51 @@ The full index covers 244 records and 1,000,000 words across 8,795 passages. The
 | Hybrid | 0.550 | 0.360 |
 
 With the graph enabled, mean MRR@5 on the three graph cases rose from 0.400 to 0.500 and Recall@5 stayed at 0.667. The supporting passage for Q01 moved from fifth to second. In Q08, all methods ranked the expected judgment first, but none of their top five passages covered half the reference span. The per-case rankings and source offsets are saved to `.vaidh/search-evaluation.json`.
+
+## Passage reranker
+
+`annotations/relevance.json` contains 20 original questions and 60 reviewed source spans. Each question has a relevant passage, a hard negative with a plausible word or topic match, and another irrelevant passage. The label reasons document the contrast. Five case families supply 45 training pairs. Two separate families supply 15 validation pairs. The dataset check binds annotations to the source text hashes and rejects public case families, duplicate questions, and any reviewed passage that shares 12 consecutive normalized words with a supplied public reference.
+
+```powershell
+.\.venv\Scripts\python.exe -m vaidh.train_reranker --prepare-only
+.\.venv\Scripts\python.exe -m vaidh.train_reranker
+.\.venv\Scripts\python.exe -m vaidh.evaluate_reranker
+```
+
+Preparation materializes the exact passages into `.vaidh/reranker/relevance-pairs.jsonl`. Training fits L2-regularized logistic regression on BM25, IDF-weighted query coverage, and matching-term density. The second configuration adds MiniLM cosine similarity. Both use the same regularization setting, selected by mean validation MRR@5 across the two configurations. The preferred configuration is selected on the held-out families before evaluating the ten public cases. Training logs and both frozen models are saved in `.vaidh/reranker/`. [Logistic regression method](https://scikit-learn.org/1.7/modules/generated/sklearn.linear_model.LogisticRegression.html)
+
+Evaluation reranks the same pool of up to 20 Hybrid passages for each question, with graph expansion off. The report saves every candidate order and Recall@5 and MRR@5 for the baseline and both models. When the dense index and frozen models are available, **Hybrid + reranker** shows the preferred model’s answers and scores. **Compare candidate order** and **Reranker evaluation** show the ablation alongside Hybrid.
+
+Both configurations reached 1.000 MRR@5 on five held-out questions. Validation selected `C = 0.1` and the lexical model on the tie. The ten public cases produced these results with the two configurations frozen.
+
+| Method | Recall@5 | MRR@5 |
+| --- | ---: | ---: |
+| Hybrid | 0.550 | 0.360 |
+| Hybrid + lexical reranker | 0.500 | 0.450 |
+| Hybrid + lexical + MiniLM reranker | 0.500 | 0.450 |
+
+Both rerankers moved Q03’s matching passage from fifth to first. The one matching passage found by Hybrid for Q10 dropped out of the top five, which lowered mean recall. Q02 and Q06 had no matching reference passage in their candidate pools. Adding MiniLM similarity did not change the aggregate scores in this run. The full orders and metrics are in `.vaidh/reranker/evaluation.json`.
+
+### Retrieval refinement
+
+The refinement experiment adds 80-word evidence windows to test whether a short relevant span can help retrieve its parent passage. Sources, citations, filters, and the definition of a passage match use the existing corpus offsets. The experiment chooses a candidate policy and the weight of the frozen lexical reranker on 25 held-out questions across 12 case families, including ten paraphrases. It saves the choice before running the ten public cases. The original Phase 4 models and report remain available for comparison.
+
+```powershell
+.\.venv\Scripts\python.exe -m vaidh.short_windows --device cuda
+.\.venv\Scripts\python.exe -m vaidh.evaluate_refinement
+```
+
+Omit `--device cuda` to build the window index on the CPU. **Refined Hybrid** is available in Legal research when the selected refinement and its indexes are ready. The **Retrieval refinement** panel shows the selected policy and the measured comparison. The profile, development trials, and public rankings are saved under `.vaidh/retrieval-refinement/`.
+
+Development selected proximity-weighted Hybrid candidates with equal weight on the retrieval order and the learned reranker order. The short-window policies were evaluated during selection. The selected profile achieved 0.680 Recall@5 and 0.408 MRR@5 on the 25 held-out questions, compared with 0.680 and 0.335 for Hybrid.
+
+| Method | Public Recall@5 | Public MRR@5 |
+| --- | ---: | ---: |
+| Hybrid | 0.550 | 0.360 |
+| Frozen Phase 4 lexical reranker | 0.500 | 0.450 |
+| Refined Hybrid | 0.550 | 0.403 |
+
+Refined Hybrid kept the Q10 match that the frozen lexical reranker lost. Q01 moved from fifth to second and Q03 from fifth to third relative to Hybrid. Mean public candidate-pool recall stayed at 0.750, with no matching reference span in the pools for Q02 and Q06. The full comparison is in `.vaidh/retrieval-refinement/window-public.json`.
 
 ## Intake checks
 

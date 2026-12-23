@@ -3,6 +3,7 @@
 import json
 import logging
 from datetime import date
+from hashlib import sha256
 from pathlib import Path
 
 import streamlit as st
@@ -13,8 +14,13 @@ from vaidh.documents import Catalog, DocumentKey
 from vaidh.evaluate_search import REPORT_PATH
 from vaidh.legal_graph import GRAPH_CASES, SECTION_SOURCES, GraphPath, LegalGraph
 from vaidh.pdf import extract_page, render_page
-from vaidh.search import METHODS, Filters, Passage
+from vaidh.reranker import (EVALUATION_PATH, POOL_SIZE, RERANKED_METHOD, VARIANT_LABELS,
+                            Models, RelevanceFeatures, load_models, rerank)
+from vaidh.retrieval_refinement import (CANDIDATE_LABELS, PROFILE_PATH, PUBLIC_PATH, REFINED_METHOD, WINDOW_POLICIES,
+                                        Profile, blend, candidate_pool, load_profile, score_pool)
+from vaidh.search import METHODS, Corpus, Filters, Passage
 from vaidh.search_index import dense_available, index_path, load_corpus, open_index
+from vaidh.short_windows import ShortWindowIndex, window_path
 
 
 LOG = logging.getLogger(__name__)
@@ -28,6 +34,11 @@ def _corpus(root: Path):
 @st.cache_resource
 def _search_index(root: Path, dense: bool, index_updated_ns: int):
     return open_index(root, _corpus(root), dense=dense)
+
+
+@st.cache_resource
+def _window_index(root: Path, index_updated_ns: int):
+    return ShortWindowIndex(root, _corpus(root))
 
 
 def clear_research() -> None:
@@ -70,7 +81,8 @@ def _parse_date(value: str) -> str | None:
     return parsed
 
 
-def _form(root: Path, catalog: Catalog, matter: str | None, corpus) -> None:
+def _form(root: Path, catalog: Catalog, matter: str | None, corpus: Corpus, models: Models | None,
+          profile: Profile | None) -> None:
     rows = [json.loads(line) for line in catalog.read_input('data/evaluation/retrieval_queries.jsonl').splitlines()]
     typed_cases = {row['query_id']: row for row in rows if row['input_type'] != 'petition'}
     inputs = ['Typed question', 'Evaluation question']
@@ -78,8 +90,14 @@ def _form(root: Path, catalog: Catalog, matter: str | None, corpus) -> None:
         inputs.append('Client A petition')
     input_type = st.radio('Question source', inputs, horizontal=True, key=f'legal-input-{matter}')
     dense_path = index_path(root, corpus)
-    available_methods = METHODS if dense_available(root, corpus) else ('Sparse',)
-    if len(available_methods) == 1:
+    dense_ready = dense_available(root, corpus)
+    available_methods = METHODS if dense_ready else ('Sparse',)
+    if dense_ready and models:
+        available_methods += (RERANKED_METHOD,)
+        if (profile and profile not in (Profile('hybrid', 0.0), Profile('hybrid', 1.0))
+                and (profile.candidates not in WINDOW_POLICIES or window_path(root, corpus).is_file())):
+            available_methods += (REFINED_METHOD,)
+    if not dense_ready:
         st.caption('Dense and Hybrid need the local MiniLM model and index. Run python -m vaidh.search_index --download.')
     with st.form('legal-search'):
         if input_type == 'Typed question':
@@ -93,8 +111,8 @@ def _form(root: Path, catalog: Catalog, matter: str | None, corpus) -> None:
         else:
             st.caption('The app derives the question from the petition and searches the shared library.')
         first, second = st.columns(2)
-        method = first.selectbox('Search method', available_methods, index=len(available_methods) - 1)
-        use_graph = second.checkbox('Compare graph off and on (Hybrid)', value=False, disabled=len(available_methods) == 1)
+        method = first.selectbox('Search method', available_methods, index=2 if dense_ready else 0)
+        use_graph = second.checkbox('Compare graph off and on (Hybrid)', value=False, disabled=not dense_ready)
         if input_type == 'Typed question':
             with st.expander('Search filters'):
                 left, right = st.columns(2)
@@ -128,15 +146,35 @@ def _form(root: Path, catalog: Catalog, matter: str | None, corpus) -> None:
         modified_at = dense_path.stat().st_mtime_ns if dense and dense_path.is_file() else 0
         with st.spinner('Searching the legal library…'):
             index = _search_index(root, dense, modified_at)
-            baseline = index.rank(question, filters, (method,))[method]
-            after, paths = (LegalGraph(corpus).expand(question, filters, baseline)
-                            if method == 'Hybrid' and use_graph else (baseline, []))
+            retrieval_method = 'Hybrid' if method in (RERANKED_METHOD, REFINED_METHOD) else method
+            retrieval_methods = METHODS if method == REFINED_METHOD else (retrieval_method,)
+            ranked = index.rank(question, filters, retrieval_methods)
+            baseline = ranked[retrieval_method]
+            graph = method == 'Hybrid' and use_graph
+            after, paths = LegalGraph(corpus).expand(question, filters, baseline) if graph else (baseline, [])
+            orders = {}
+            if method == RERANKED_METHOD and models:
+                pool = baseline[:POOL_SIZE]
+                features = RelevanceFeatures(index).matrix(question, [hit.passage for hit in pool], dense=True)
+                reordered = {name: rerank(pool, model, features) for name, model in models.variants.items()}
+                after = reordered[models.preferred]
+                orders = {'Hybrid': pool, **{VARIANT_LABELS[name]: hits for name, hits in reordered.items()}}
+            if method == REFINED_METHOD and models and profile:
+                window_scores = None
+                if profile.candidates in WINDOW_POLICIES:
+                    updated_at = window_path(root, corpus).stat().st_mtime_ns
+                    window_scores = _window_index(root, updated_at).contributions(question, baseline, index)
+                pool = candidate_pool(profile.candidates, question, ranked, index, window_scores)
+                learned_order = score_pool(question, pool, RelevanceFeatures(index), models.variants[models.preferred])
+                after = blend(pool, learned_order, profile.rerank_weight)
             st.session_state.legal_run = {
                 'question': question, 'filters': filters, 'method': method, 'hits': after[:5],
                 'answer': cited_answer(question, after, index.sparse, tuple(path.passage for path in paths)),
-                'paths': paths,
-                'graph': method == 'Hybrid' and use_graph,
-                'baseline_answer': cited_answer(question, baseline, index.sparse) if use_graph else [],
+                'paths': paths, 'graph': graph,
+                'baseline_answer': cited_answer(question, baseline, index.sparse) if graph else [],
+                'reranker_orders': orders,
+                'preferred_reranker': VARIANT_LABELS[models.preferred] if orders else '',
+                'refinement': CANDIDATE_LABELS[profile.candidates] if method == REFINED_METHOD and profile else '',
             }
     except FileNotFoundError as error:
         st.error(str(error))
@@ -171,6 +209,8 @@ def _show_run(run: dict) -> None:
     filters = run['filters']
     st.caption(f'{run["method"]} · Court {filters.court or "Any"} · Type {filters.document_type or "Any"} '
                f'· Dates {filters.date_from or "Any"} to {filters.date_to or "Any"}')
+    if run.get('refinement'):
+        st.caption(run['refinement'])
     if run['graph']:
         left, right = st.columns(2)
         with left:
@@ -197,6 +237,14 @@ def _show_run(run: dict) -> None:
             st.caption(f'{record.decision_date or "Date unavailable"} · {record.document_type} · Score {hit.score:.4f}')
             st.text(hit.passage.text)
             _source_button('Open source passage', hit.passage, f'hit-{number}')
+    if orders := run.get('reranker_orders'):
+        with st.expander('Compare candidate order'):
+            st.caption(f'{run["preferred_reranker"]} was selected on held-out families. '
+                       f'All three orders use the same {len(orders["Hybrid"])} candidates with graph off.')
+            st.dataframe([{'Method': method, 'Rank': rank, 'Source': hit.passage.record.title,
+                           'Passage': f'{hit.passage.record.document_id}:{hit.passage.start}–{hit.passage.end}',
+                           'Score': hit.score}
+                          for method, hits in orders.items() for rank, hit in enumerate(hits[:5], 1)], hide_index=True)
 
 
 def _show_evaluation(root: Path, fingerprint: str) -> None:
@@ -222,6 +270,43 @@ def _show_evaluation(root: Path, fingerprint: str) -> None:
                       for case in report['graph']['cases'] for mode in ('off', 'on')], hide_index=True)
 
 
+def _show_reranker_evaluation(root: Path, models: Models | None) -> None:
+    with st.expander('Reranker evaluation'):
+        if models is None:
+            st.caption('Run python -m vaidh.train_reranker to train and freeze the two configurations.')
+            return
+        try:
+            report = json.loads((root / EVALUATION_PATH).read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            st.caption('Run python -m vaidh.evaluate_reranker to measure both frozen configurations.')
+            return
+        if report['models_sha256'] != models.digest:
+            st.caption('The frozen models changed. Rerun python -m vaidh.evaluate_reranker.')
+            return
+        st.caption(f'{report["preferred"]} was selected on held-out case families. '
+                   f'Graph off. Up to {report["maximum_pool_size"]} Hybrid candidates per case.')
+        st.dataframe([{'Method': method, 'Recall@5': metrics['recall_at_5'], 'MRR@5': metrics['mrr_at_5']}
+                      for method, metrics in report['mean'].items()], hide_index=True)
+        st.dataframe([{'Case': case['query_id'], 'Method': method, 'Recall@5': result['recall_at_5'],
+                       'MRR@5': result['mrr_at_5'], 'Candidates': case['pool_size']}
+                      for case in report['cases'] for method, result in case['methods'].items()], hide_index=True)
+
+
+def _show_refinement(root: Path, profile: Profile) -> None:
+    try:
+        report = json.loads((root / PUBLIC_PATH).read_text(encoding='utf-8'))
+        digest = sha256((root / PROFILE_PATH).read_bytes()).hexdigest()
+    except (OSError, ValueError):
+        return
+    if report['profile_sha256'] != digest:
+        return
+    with st.expander('Retrieval refinement'):
+        st.caption(f'{CANDIDATE_LABELS[profile.candidates]} with a reranker rank weight of {profile.rerank_weight:g}. '
+                   'The setting was selected on independent development and held-out cases.')
+        st.dataframe([{'Method': method, 'Recall@5': metrics['recall_at_5'], 'MRR@5': metrics['mrr_at_5']}
+                      for method, metrics in report['mean'].items()], hide_index=True)
+
+
 def show_research(root: Path, catalog: Catalog, matter: str | None) -> None:
     st.header('Legal research')
     try:
@@ -231,9 +316,20 @@ def show_research(root: Path, catalog: Catalog, matter: str | None) -> None:
         st.error('The public corpus could not be loaded. Check data/clean_corpus/documents.jsonl.')
         return
     st.caption(f'{len(corpus.records):,} public records · {corpus.words:,} words · {len(corpus.passages):,} passages')
-    _form(root, catalog, matter, corpus)
+    try:
+        models = load_models(root, corpus)
+    except (OSError, ValueError, KeyError):
+        models = None
+    try:
+        profile = load_profile(root, corpus, models.digest) if models else None
+    except (OSError, ValueError, KeyError, TypeError):
+        profile = None
+    _form(root, catalog, matter, corpus, models, profile)
     if source := st.session_state.get('legal_source'):
         _inspect(catalog, source)
     if run := st.session_state.get('legal_run'):
         _show_run(run)
     _show_evaluation(root, corpus.fingerprint)
+    _show_reranker_evaluation(root, models)
+    if profile:
+        _show_refinement(root, profile)

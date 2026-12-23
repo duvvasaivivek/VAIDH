@@ -1,0 +1,242 @@
+[
+  {
+    "id": "D01",
+    "question": "When a spirits retailer is legally obliged to collect a levy on behalf of the state, is that collection counted in its taxable sales?",
+    "document_id": "sc-073574ab2cfb2aae",
+    "case_family_id": "family-61f4da31d9d2d326",
+    "text_sha256": "073574ab2cfb2aaeedb7df84e94c1c243c311158de267716c757d90b1693188c",
+    "span": [
+      9578,
+      10540
+    ],
+    "reason": "Distinguishes collections made for the state under the statutory obligation from a seller passing on its own tax."
+  },
+  {
+    "id": "D02",
+    "question": "What did the mine operators have to pay per tonne of extracted material to the Monitoring Committee, and what was the contribution for?",
+    "document_id": "sc-0db03f48d24ec189",
+    "case_family_id": "family-84338703393c6925",
+    "text_sha256": "0db03f48d24ec189091cfffc253608b6d18a112d8e978fd4f6ff2309851ed09b",
+    "span": [
+      9327,
+      10188
+    ],
+    "reason": "Sets out the contribution per metric tonne and its ecological and afforestation purposes."
+  },
+  {
+    "id": "D03",
+    "question": "Why had the appellate bench gone beyond the challenge to the junior lab technician selection?",
+    "document_id": "sc-135197778d294a19",
+    "case_family_id": "family-e92d50130991c259",
+    "text_sha256": "135197778d294a195284559af7b2b9579678322f5c3e7211c1f808edf50d6992",
+    "span": [
+      23495,
+      24602
+    ],
+    "reason": "Explains that the selection list was never challenged and that the lower appellate review exceeded the challenge actually raised."
+  },
+  {
+    "id": "D04",
+    "question": "For priority plot allotment as a displaced owner, what period of ownership before the improvement scheme was published must the claimant establish?",
+    "document_id": "sc-1ec802041ee41294",
+    "case_family_id": "family-204a1bdc9cbf1225",
+    "text_sha256": "1ec802041ee41294f549102898f3493537c6054bb561eabef5e07cf9e19e512e",
+    "span": [
+      7645,
+      8710
+    ],
+    "reason": "Specifies continuous ownership for two years before first publication and places the burden on the claimant."
+  },
+  {
+    "id": "D05",
+    "question": "Does a late food analyst report by itself require a prosecution to be dismissed, or does the court consider prejudice to the accused’s statutory right?",
+    "document_id": "sc-40a1fbc7a3ad7960",
+    "case_family_id": "family-035bb86749fc2c7b",
+    "text_sha256": "40a1fbc7a3ad7960cca78f6d8392f2d0aef853682147c38ad28274036f937e93",
+    "span": [
+      12036,
+      12882
+    ],
+    "reason": "Explains that the time breach alone is insufficient and the denial of the statutory right depends on the facts."
+  },
+  {
+    "id": "D06",
+    "question": "How did the Court change the cap on publication points for Senior Advocate designation and broaden the activities that count?",
+    "document_id": "sc-98c46cba27e0e078",
+    "case_family_id": "family-53abb9342bfa97ba",
+    "text_sha256": "98c46cba27e0e07898bd70837ab5cad8b0be049c033963af559d842519eb1d0c",
+    "span": [
+      13018,
+      14049
+    ],
+    "reason": "Reduces the points from fifteen to five and includes teaching assignments or guest courses."
+  },
+  {
+    "id": "D07",
+    "question": "Who was entitled to a refund of excess agricultural market fees where licensees passed the charge to purchasers?",
+    "document_id": "sc-da665960dda3434a",
+    "case_family_id": "family-95023dce1e2dbf83",
+    "text_sha256": "da665960dda3434a155f9c56009a285b6dc2cb534cbddfd37fb39820a2f86196",
+    "span": [
+      24332,
+      25368
+    ],
+    "reason": "Reviews the decision finding that the consumers bore the charge and the representing committees could retain the amount."
+  },
+  {
+    "id": "D08",
+    "question": "What caps the leave cash-out under Rule 20B for the retired judge if unused leave remains in the account?",
+    "document_id": "sc-fb5de8824bdf3fbf",
+    "case_family_id": "family-f9fd7f0b03016127",
+    "text_sha256": "fb5de8824bdf3fbf118e4c6b490efc95cd0174a238a6632fd164608b505a0248",
+    "span": [
+      6687,
+      7610
+    ],
+    "reason": "Specifies a maximum of 180 days subject to the amount credited in the leave account."
+  },
+  {
+    "id": "D09",
+    "question": "What happened to the bus conductor’s removal order after the Court rejected the need for passenger testimony?",
+    "document_id": "sc-8e7a4911b7f0afcb",
+    "case_family_id": "family-40d6820c7e465636",
+    "text_sha256": "8e7a4911b7f0afcb9bff7106c888c7d31f014602585923ff4149be564414edd9",
+    "span": [
+      7406,
+      8278
+    ],
+    "reason": "Rejects the lower courts’ insistence on that evidence and restores the removal order."
+  },
+  {
+    "id": "D10",
+    "question": "Before interest may be added to loan principal, what opportunity to pay must the borrower first have had?",
+    "document_id": "sc-20b8205f2493d30c",
+    "case_family_id": "family-282ac0dbe7850928",
+    "text_sha256": "20b8205f2493d30ce6fffb6c47983be8722aee31f2399dd4c75927eec11998e5",
+    "span": [
+      81852,
+      82867
+    ],
+    "reason": "Requires an opportunity to make payment at entry, when due, or within a reasonable period of grace."
+  },
+  {
+    "id": "D11",
+    "question": "Is money the dealer remits as a compulsory collection treated like the dealer’s own receipts when measuring sales?",
+    "document_id": "sc-073574ab2cfb2aae",
+    "case_family_id": "family-61f4da31d9d2d326",
+    "text_sha256": "073574ab2cfb2aaeedb7df84e94c1c243c311158de267716c757d90b1693188c",
+    "span": [
+      9578,
+      10540
+    ],
+    "reason": "Distinguishes collections made for the state under the statutory obligation from a seller passing on its own tax."
+  },
+  {
+    "id": "D12",
+    "question": "In the hill restoration case, what unit-based sum funded rehabilitation after material was dug out?",
+    "document_id": "sc-0db03f48d24ec189",
+    "case_family_id": "family-84338703393c6925",
+    "text_sha256": "0db03f48d24ec189091cfffc253608b6d18a112d8e978fd4f6ff2309851ed09b",
+    "span": [
+      9327,
+      10188
+    ],
+    "reason": "Sets out the contribution per metric tonne and its ecological and afforestation purposes."
+  },
+  {
+    "id": "D13",
+    "question": "Why did the Court restore the medical institute hire despite objections about experience marks?",
+    "document_id": "sc-135197778d294a19",
+    "case_family_id": "family-e92d50130991c259",
+    "text_sha256": "135197778d294a195284559af7b2b9579678322f5c3e7211c1f808edf50d6992",
+    "span": [
+      23495,
+      24602
+    ],
+    "reason": "Explains that the selection list was never challenged and that the lower appellate review exceeded the challenge actually raised."
+  },
+  {
+    "id": "D14",
+    "question": "Do owners displaced by a local development project automatically qualify for a replacement plot?",
+    "document_id": "sc-1ec802041ee41294",
+    "case_family_id": "family-204a1bdc9cbf1225",
+    "text_sha256": "1ec802041ee41294f549102898f3493537c6054bb561eabef5e07cf9e19e512e",
+    "span": [
+      7645,
+      8710
+    ],
+    "reason": "Specifies continuous ownership for two years before first publication and places the burden on the claimant."
+  },
+  {
+    "id": "D15",
+    "question": "Does delayed circulation of food laboratory findings automatically defeat the case, or must the delay interfere with a statutory safeguard?",
+    "document_id": "sc-40a1fbc7a3ad7960",
+    "case_family_id": "family-035bb86749fc2c7b",
+    "text_sha256": "40a1fbc7a3ad7960cca78f6d8392f2d0aef853682147c38ad28274036f937e93",
+    "span": [
+      12036,
+      12882
+    ],
+    "reason": "Explains that the time breach alone is insufficient and the denial of the statutory right depends on the facts."
+  },
+  {
+    "id": "D16",
+    "question": "What academic work besides writing articles could contribute to the senior-counsel designation score?",
+    "document_id": "sc-98c46cba27e0e078",
+    "case_family_id": "family-53abb9342bfa97ba",
+    "text_sha256": "98c46cba27e0e07898bd70837ab5cad8b0be049c033963af559d842519eb1d0c",
+    "span": [
+      13018,
+      14049
+    ],
+    "reason": "Reduces the points from fifteen to five and includes teaching assignments or guest courses."
+  },
+  {
+    "id": "D17",
+    "question": "If merchants charged shoppers an unlawful market levy, could those merchants keep the corresponding refund?",
+    "document_id": "sc-da665960dda3434a",
+    "case_family_id": "family-95023dce1e2dbf83",
+    "text_sha256": "da665960dda3434a155f9c56009a285b6dc2cb534cbddfd37fb39820a2f86196",
+    "span": [
+      24332,
+      25368
+    ],
+    "reason": "Reviews the decision finding that the consumers bore the charge and the representing committees could retain the amount."
+  },
+  {
+    "id": "D18",
+    "question": "A retired judge has over six months of unused leave. How much of that balance could be cashed out?",
+    "document_id": "sc-fb5de8824bdf3fbf",
+    "case_family_id": "family-f9fd7f0b03016127",
+    "text_sha256": "fb5de8824bdf3fbf118e4c6b490efc95cd0174a238a6632fd164608b505a0248",
+    "span": [
+      6687,
+      7610
+    ],
+    "reason": "Specifies a maximum of 180 days subject to the amount credited in the leave account."
+  },
+  {
+    "id": "D19",
+    "question": "What became of the dismissal of the transit employee whose passengers were not called to testify?",
+    "document_id": "sc-8e7a4911b7f0afcb",
+    "case_family_id": "family-40d6820c7e465636",
+    "text_sha256": "8e7a4911b7f0afcb9bff7106c888c7d31f014602585923ff4149be564414edd9",
+    "span": [
+      7406,
+      8278
+    ],
+    "reason": "Rejects the lower courts’ insistence on that evidence and restores the removal order."
+  },
+  {
+    "id": "D20",
+    "question": "When does charging interest on unpaid interest depend on giving the debtor a chance to pay first?",
+    "document_id": "sc-20b8205f2493d30c",
+    "case_family_id": "family-282ac0dbe7850928",
+    "text_sha256": "20b8205f2493d30ce6fffb6c47983be8722aee31f2399dd4c75927eec11998e5",
+    "span": [
+      81852,
+      82867
+    ],
+    "reason": "Requires an opportunity to make payment at entry, when due, or within a reasonable period of grace."
+  }
+]
