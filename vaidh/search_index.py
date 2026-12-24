@@ -26,6 +26,16 @@ def index_path(root: Path, corpus: Corpus) -> Path:
 
 
 def model_snapshot(download: bool = False) -> Path:
+    # Submission bundles carry the pinned model locally so inference needs no personal cache/account.
+    bundled = Path(__file__).resolve().parents[1] / '.vaidh' / 'base-model'
+    if bundled.is_dir():
+        import json
+        metadata = json.loads((bundled / 'revision.json').read_text(encoding='utf-8'))
+        required = ('config.json', 'model.safetensors', 'tokenizer.json', '1_Pooling/config.json')
+        if (metadata != {'model': MODEL_NAME, 'revision': MODEL_REVISION}
+                or not all((bundled / name).is_file() for name in required)):
+            raise FileNotFoundError('The bundled MiniLM model is incomplete or has the wrong revision.')
+        return bundled
     from huggingface_hub import snapshot_download
     from huggingface_hub.errors import LocalEntryNotFoundError
 

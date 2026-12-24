@@ -2,7 +2,7 @@
 
 Vaidh is a local applied AI project for legal document review and research. It is designed to help a user compare what parties say, find relevant material in a supplied legal corpus, and open the source behind each result.
 
-**Project status** — Phases 1–5 are implemented: PDF intake, payment comparison, legal research, passage reranking, and meeting-role fine-tuning with source-linked minutes. Phase 6 verification and submission work remains. The separate nine-case claim-support checker is still pending.
+**Project status** — Phases 1–6 engineering is implemented: PDF/OCR intake, research, reranking, meeting intelligence, claim checking, measured optimization and regression verification. Submission tooling builds the report and code ZIP. The genuine demo recording, handwritten-answer scan, uploads and final form submission remain manual steps.
 
 ## Development setup
 
@@ -159,7 +159,52 @@ Generated files remain in the ignored `.vaidh/meetings/` directory:
 | `predictions/matter-a/` | Private Client A evaluation output and a separate predictions-only payload for the app. |
 | `minutes/assessment/`, `minutes/matter-a/` | Source-linked extractive minute exports, separated by scope. |
 
-For a fresh checkout, retain the supplied `data/` directory, install requirements, then run the commands above to reproduce these artifacts. Do not copy `.venv/` into a submission. Phase 6 still needs a fresh-copy check, performance measurements and final packaging; the claim-support checker is separate from meeting intelligence.
+For a fresh checkout, retain the supplied `data/` directory, install requirements, then run the commands above to reproduce these artifacts. Do not copy `.venv/` into a submission.
+
+## Claim support and final verification (Phase 6)
+
+Open **Claim support** to check a supplied example or type a short statement and select a permitted PDF passage. **Compare original and corrected evidence** derives one fixed statement from the original reply, checks it against both versions, and opens the exact cited page. Supported means the passage backs an attributed assertion, not that a payment is proven. The checker validates source identity, version and scope before extraction. Supplied PDF quote offsets may be uniquely realigned against actual native text using compatibility normalization; the quote is never trusted as evidence independently of the source. Public citations also require the corpus text hash.
+
+```powershell
+.\.venv\Scripts\python.exe -m vaidh.evaluate_claims
+.\.venv\Scripts\python.exe -m vaidh.benchmark --repeats 3
+.\.venv\Scripts\python.exe -m vaidh.verify
+```
+
+All nine supplied claim cases passed: three supported, six unsupported, no undecided cases, accuracy 1.000 and false acceptance 0.000. C03/C04 keep the 28 March statement fixed and change only the reply evidence; C07 is denied before PDF extraction and returns no evidence text. This conservative rule-based checker covers explicit English payment amounts/dates, document attribution, polarity and missing information; ambiguous/conditional assertions and extra details can produce `needs review`. It is not a general legal-entailment model. Expected labels are used only after decisions for scoring. Results are in `.vaidh/claim-evaluation.json`.
+
+**Checks & performance** shows before/after CPU Hybrid measurements over the full corpus and a deliberately unreadable PDF demonstration. Each failure has a request ID, step and local diagnostic receipt, without private document text. Switching clients clears document/preview caches and claim, meeting and research state. Shared model resources contain weights/indexes; private results stay in the active session and matter. **Reset demo** clears the session, restores the original reply, and removes session uploads; generated model files remain available.
+
+The optimization batches BM25 posting arithmetic with NumPy. The paired benchmark uses separate before/after processes, one full ten-query warmup per worker, then three repeats of the same ten Hybrid queries with supplied filters and graph off. There is no new query/result cache. Index/model load time is excluded from request latency and reported separately. RSS is sampled every 10 ms during requests, and all top-five source orders are checked for equality. The baseline arithmetic remains in `vaidh.benchmark.reference_scores` for reproduction. Inspect `.vaidh/performance.json` for measured mean/p95 time, RSS, quality and environmental limitations; **do not assume tail latency or memory improved** merely because the mean decreased.
+
+The recorded complete suite passed 32 tests with zero skipped. It checks duplicate identity, old citations after correction, original/corrected claim evidence, source integrity, client isolation, missing meeting fields, revision/cancellation handling, live CPU inference, unavailable model, deliberately unreadable PDF, and demo reset. `.vaidh/verification.json` and `.vaidh/verification.log` retain the results. Full-corpus vector scoring and sorting still grow with corpus size; approximate nearest-neighbor retrieval and bounded candidate selection would matter at larger scale. A GPU can help model inference but cannot eliminate index overhead or source checks.
+
+## Submission package and fresh-copy startup
+
+Build the report and self-contained local ZIP after running verification and benchmarks:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-submission.txt
+.\.venv\Scripts\python.exe -m vaidh.prepare_submission
+.\.venv\Scripts\python.exe -m vaidh.fresh_check
+```
+
+The tooling writes `output/pdf/technical-report.pdf` (at most two pages), `output/submission/vaidh-code.zip`, and preparation notes under `submission/`. The ZIP includes the supplied fictional assessment data, 60 reviewed relevance pairs, both rerankers, initial/fine-tuned meeting models, pinned base MiniLM model, embeddings, OCR language files and local JavaScript dependencies, report, logs and predictions. It excludes `.git/`, virtual environments, personal Hugging Face caches, secrets and unrelated runtime packages. File hashes are recorded in `PACKAGE_SHA256.json`. The bundled source-law text keeps its original attribution; no real client evidence is included.
+
+On another computer, extract the ZIP, install Python 3.10 and Node.js (for the bundled Tesseract.js OCR engine), then run:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m streamlit run app.py --server.address 127.0.0.1 --browser.gatherUsageStats false
+.\.venv\Scripts\python.exe -m vaidh.verify
+```
+
+Bundled models/indexes load locally and do not need an account or inference API. Python/Node installations and the initial Python dependency installation require normal software setup; after that, bundled-model inference and OCR run offline. CPU inference is supported; CUDA is optional for retraining. Initial model downloads for a source-only checkout are documented above. The offline fresh-ZIP check redirects the Hugging Face cache and runs the test suite and actual OCR from the extracted directory using the existing pinned Python environment. It does not claim a separate clean dependency-install test. The resulting `output/submission/fresh-copy-check.json` records exactly what was tested.
+
+`submission/demo-script.md` gives the 3-minute-40-second walkthrough. `submission/handwriting-notes.md` contains verified facts for all ten numbered answers; these typed notes are **not** the required handwritten submission. Write the answers yourself, scan them into one PDF, record the running-app demo, then follow `submission/submission-checklist.md` to upload the three deliverables, check permissions in a private browser and submit the official form. This tooling does not upload files, change sharing permissions or submit the form.
+
+Libraries and AI assistance: the implementation uses Streamlit, pypdfium2, Tesseract/Tesseract.js, NumPy, scikit-learn, Sentence Transformers, Hugging Face Transformers, PyTorch, psutil and ReportLab. OpenAI Codex assisted implementation, testing, training orchestration and documentation. Model/data limitations and measured negative results are reported above.
 
 ## Intake checks
 

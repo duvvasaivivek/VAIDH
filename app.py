@@ -7,6 +7,7 @@ import streamlit as st
 from pypdfium2 import PdfiumError
 
 from vaidh.documents import Catalog, Document
+from vaidh.claim_ui import clear_claims, show_claims
 from vaidh.evidence import Field, entities, payment_claim
 from vaidh.meeting_ui import clear_meeting, show_meeting
 from vaidh.pdf import OcrError, PageText, SourceSpan, extract_page, page_count, render_page
@@ -26,6 +27,10 @@ def clear_matter_context() -> None:
     clear_source()
     clear_research()
     clear_meeting()
+    clear_claims()
+    st.session_state.pop('failure_receipt', None)
+    st.session_state.get('page_cache', {}).clear()
+    st.session_state.get('previews', {}).clear()
 
 
 def open_source(source: SourceSpan) -> None:
@@ -195,12 +200,23 @@ def main() -> None:
     catalog = st.session_state.catalog
     scope = st.sidebar.radio('Evidence scope', list(SCOPES), on_change=clear_matter_context)
     matter = SCOPES[scope]
-    workspace = st.sidebar.radio('Workspace', ['Documents', 'Legal research', 'Meeting minutes'])
+    workspace = st.sidebar.radio('Workspace', ['Documents', 'Legal research', 'Meeting minutes', 'Claim support',
+                                              'Checks & performance'])
+    if st.sidebar.button('Reset demo', key='reset-demo'):
+        st.session_state.clear()
+        st.rerun()
     if workspace == 'Legal research':
         show_research(ROOT, catalog, matter)
         return
     if workspace == 'Meeting minutes':
         show_meeting(ROOT, matter)
+        return
+    if workspace == 'Claim support':
+        show_claims(ROOT, catalog, matter)
+        return
+    if workspace == 'Checks & performance':
+        from vaidh.diagnostics_ui import show_diagnostics
+        show_diagnostics(ROOT, matter)
         return
     st.sidebar.caption('New uploads stay in this session and scope.')
     import_panel(catalog, matter)

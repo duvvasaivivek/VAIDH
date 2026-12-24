@@ -167,8 +167,11 @@ class SparseIndex:
         scores = np.zeros(len(self.normalizers))
         for token in sorted(set(terms(query))):
             weight = self.idf(token)
-            for index, frequency in self.postings.get(token, ()):
-                scores[index] += weight * frequency * 2.2 / (frequency + self.normalizers[index])
+            postings = self.postings.get(token, ())
+            if not postings:
+                continue
+            indices, frequencies = np.asarray(postings, dtype=np.intp).T
+            scores[indices] += weight * frequencies * 2.2 / (frequencies + self.normalizers[indices])
         return scores
 
 

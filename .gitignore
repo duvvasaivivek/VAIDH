@@ -5,6 +5,8 @@
 /dataset_statistics.json
 /file_manifest.json
 /.vaidh/
+/output/
+/tmp/
 
 # Python environments, bytecode, and packaging output
 .venv/
