@@ -28,7 +28,8 @@ class Document:
 
 
 class Catalog:
-    def __init__(self, root: Path):
+    def __init__(self, root: Path, store=None):
+        self.store = store
         self.root = root.resolve()
         self.documents: dict[DocumentKey, Document] = {}
         self.by_content: dict[tuple[str | None, str], Document] = {}
@@ -45,6 +46,41 @@ class Catalog:
         for row in manifest['private_matter_documents']:
             if row['path'] in private_paths:
                 self._load(row, (1,))
+        if store:
+            for matter in [None, *(m['id'] for m in store.matters(include_archived=True))]:
+                for row in store.documents(matter):
+                    key = DocumentKey(matter, row['id'], row['version'])
+                    if key in self.documents:
+                        self.documents[key].aliases = row['aliases']
+                        continue
+                    content = store.read_blob(matter, row['digest'])
+                    self._register(Document(key, row['filename'], row['filename'], row['language'], content,
+                                            tuple(row['pages']), row['digest'], row.get('revision_of'),
+                                            False, row['aliases']))
+
+    def _persist(self, document):
+        if self.store:
+            self.store.blob(document.key.matter, document.content)
+            self.store.put_document(document.key.matter, {'id': document.key.document_id, 'version': document.key.version,
+                'filename': document.filename, 'language': document.language, 'digest': document.digest,
+                'pages': document.pages, 'aliases': document.aliases, 'revision_of': document.revision_of})
+
+    def import_revision(self, previous, filename, content, matter, language, page_count):
+        from vaidh.pdf import page_count as actual_page_count
+        if actual_page_count(content) != page_count:
+            raise ValueError('PDF page count differs from the supplied metadata.')
+        original = self.get(previous, matter)
+        if not content or page_count < 1:
+            raise ValueError('The PDF must contain pages.')
+        versions = [d for d in self.list_for(matter) if d.key.document_id == previous.document_id]
+        version = 'v' + str(max((int(d.key.version[1:]) for d in versions if d.key.version[1:].isdigit()), default=0) + 1)
+        document = Document(DocumentKey(matter, previous.document_id, version), Path(filename).name, original.title,
+                            language, content, tuple(range(1, page_count + 1)), sha256(content).hexdigest(), previous.version, False)
+        if any(d.digest == document.digest for d in versions):
+            raise ValueError('These bytes already belong to an existing version.')
+        self._persist(document)
+        self._register(document)
+        return document
 
     def read_input(self, relative_path: str) -> bytes:
         path = (self.root / relative_path).resolve()
@@ -93,12 +129,16 @@ class Catalog:
     def import_upload(
         self, filename: str, content: bytes, matter: str | None, language: str, page_count: int
     ) -> tuple[Document, bool]:
+        from vaidh.pdf import page_count as actual_page_count
+        if actual_page_count(content) != page_count or page_count < 1:
+            raise ValueError('PDF page count differs from the supplied metadata.')
         filename = Path(filename.replace('\\', '/')).name or 'upload.pdf'
         digest = sha256(content).hexdigest()
         existing = self.by_content.get((matter, digest))
         if existing is not None:
             if filename != existing.filename and filename not in existing.aliases:
                 existing.aliases.append(filename)
+                self._persist(existing)
             return existing, True
         document = Document(
             key=DocumentKey(matter, f'upload-{digest}', 'v1'),
@@ -109,6 +149,7 @@ class Catalog:
             pages=tuple(range(1, page_count + 1)),
             digest=digest,
         )
+        self._persist(document)
         self._register(document)
         return document, False
 

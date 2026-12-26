@@ -18,6 +18,10 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @unittest.skipUnless((ROOT / 'data/clean_corpus/documents.jsonl').is_file(), 'requires local assessment data')
 class SearchTest(unittest.TestCase):
+    def setUp(self):
+        from isolation import isolate
+        isolate(self)
+
     @classmethod
     def setUpClass(cls):
         cls.catalog = Catalog(ROOT)

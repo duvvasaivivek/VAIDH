@@ -1,5 +1,148 @@
 # Vaidh
 
+## Requirement-preserving internal logic investigation
+
+`python -m vaidh.logic_experiment --device cuda` evaluates 20 development configurations using the
+already installed cross-encoder: title+passage versus passage-only scoring, 80-word window maxima,
+equal-rank full/window mixing, overlap suppression at 0.2/0.5, and per-document limits of two/three.
+All configurations reorder the same candidate passages; window scores are mapped back to unchanged
+parent passages, never substituted as larger citations. Filters, hashes, offsets and the 50% reference
+overlap criterion remain unchanged. Original Task 3 reports still compare both frozen rerankers on
+the same at-most-20 Hybrid candidates; the optional 50-candidate app methods are separate experiments.
+
+The development winner remained the incumbent (Recall@5 0.760, MRR@5 0.475). Passage-only scoring
+reached 0.760/0.451; short-window maxima reached 0.640/0.458; a two-passage-per-document cap on the
+incumbent reached 0.440/0.380. No candidate beat the incumbent, so no application default was changed.
+The frozen selection reproduced public scores of 0.550/0.425. Detailed trials and exact candidate
+keys/scores are under `.vaidh/logic-experiment/`. These exposed, repeatedly used small datasets cannot
+establish generalization on fresh questions.
+
+Current public candidate-pool recall is 0.850 while final Recall@5 is 0.550, so ordering still has
+headroom. Q02 has no matched reference in its current candidate pool; a reranker alone cannot repair
+that miss. More promising next experiments are query-normalized score calibration or pairwise ranking
+trained only on permitted training families, plus separately validated passage/index construction.
+Any new trained configurations must retain family-held-out validation and be frozen before public
+evaluation. Changing match thresholds, inserting known positives or using public references to tune
+query-specific behavior is not an acceptable way to raise these figures.
+
+## Semantic Hybrid reranker
+
+The latest optional/local model is `cross-encoder/ms-marco-MiniLM-L6-v2`, pinned to revision
+`233902d25c440f23af6f7d6e94d2946bac0bee0a`. Unlike separate query/document embeddings, this pretrained
+model jointly scores question–passage pairs. [Upstream model card](https://huggingface.co/cross-encoder/ms-marco-MiniLM-L6-v2).
+The original locally trained lexical/MiniLM ablations and their fixed candidate-pool reports are unchanged.
+
+```powershell
+.\.venv\Scripts\python.exe -m vaidh.strong_search --download --device cuda
+```
+
+Omit `--download` after setup; use `--device cpu` without CUDA. Download is a one-time public model fetch;
+query and source text are scored locally. Weights and pinned metadata are saved in `.vaidh/semantic-search/`.
+The experiment compares focused/union candidate pools, budgets 50/100/200, and rank-blend weights 0.5/1.0.
+Selection uses the 25 development questions, prioritizing Recall@5 then MRR@5, with smaller pools on ties.
+The chosen focused pool of 50 with pure cross-encoder ranking was frozen before public evaluation.
+
+| Dataset | Previous active Recall@5 / MRR@5 | Semantic Hybrid Recall@5 / MRR@5 |
+| --- | --- | --- |
+| Development (25 questions) | 0.680 / 0.408 | 0.760 / 0.475 |
+| Public (10 cases) | 0.550 / 0.403 | 0.550 / 0.425 |
+
+The public gain is modest and recall is unchanged. Development/public sets are small and have been exposed
+through repeated experiments; these figures are not an unbiased estimate on new questions. No reference
+passage is injected into candidates, source filters and the 50%-overlap matching rule remain fixed, and
+the pretrained cross-encoder is not represented as a locally trained legal model.
+
+**Semantic Hybrid** is the app default only while its compatible development-selected profile and local
+weights exist. It uses CPU inference in the app and may take longer than the existing methods, which remain
+selectable. Diagnostics shows its frozen public report. `development.json` retains candidate scores and
+all trials, `profile.json` records the frozen choice, and `evaluation.json` records public rankings and
+timings (the CLI run's device is recorded; GPU timings should not be compared with the older CPU benchmark).
+Fresh source checkouts need the one-time model setup. Existing submission ZIPs are older builds until rebuilt.
+
+## Your own cases and transcripts
+
+Use **Manage matters** in the sidebar to create a named case. Select it under Evidence scope, upload
+PDFs, then use **Choose any PDF pair** to compare any two versions and their selected physical pages.
+New empty matters show upload prompts. Custom matters can be renamed, archived, and restored; archiving
+keeps their evidence and saved results. The supplied Client A/B examples remain fixed.
+
+In **Meeting review** or **Meeting minutes**, expand **Import meeting transcript**. Upload a UTF-8 `.txt`
+file (2 MB maximum) or paste text, optionally provide a title/date, and import. Select the saved meeting,
+then click **Generate meeting minutes**. Speaker lines use `Alice: text` or `[M01] Alice: text`.
+Unmarked text keeps speaker `Not stated`; no speakers or dates are invented. Basic sentence/line parsing
+and bounded text spans preserve exact Unicode offsets. This is an English-model workflow, and imported
+span boundaries and predicted roles require review. Long sentences are split into smaller source spans.
+Imported transcripts, corrections and minutes remain private to their matter and survive restart.
+Changing transcript content creates a new source identity; existing citations and reviews stay attached
+to their original source. Uploaded transcripts do not automatically enter the training/evaluation datasets.
+
+The expanded retrieval experiment is reproducible with:
+
+```powershell
+.\.venv\Scripts\python.exe -m vaidh.improvements --task search --expanded
+```
+
+Development selection compares fusion, focused and document-diverse candidates, budgets 20/50/100,
+and reranker weights 0.5/1.0. Only configurations preserving development Recall@5 and improving MRR
+are eligible for promotion; candidate coverage then ranks eligible choices. The selected focused pool
+of 50 with weight 0.5 achieved development pool recall 0.96, Recall@5 0.68 and MRR@5 0.408.
+Frozen public Recall@5 is 0.55 and MRR@5 0.403. **Improved Hybrid** becomes the default when this
+compatible profile is available; original Hybrid and fixed-20 reranker benchmarks remain unchanged.
+Detailed trials are in `.vaidh/improvements/search-next-evaluation.json`.
+
+The SQLite v2 migration backs up the previous database before adding matter and transcript tables.
+Live workspace data remains excluded from submission packages. Older ZIPs are historical builds; this
+app update does not rebuild the large submission archive automatically.
+
+## Persistent client workspace
+
+The default **Client workspace** dashboard combines Documents & comparison, Research, Claim checks,
+Meeting review and History. Completed research and claim checks save automatically; reviewed minutes
+have an explicit save action. Source inspector retains the exact cited version. Uploaded PDFs, aliases,
+current reply and review history survive restarts in `.vaidh/workspace/` (SQLite plus immutable scoped blobs).
+Only a local single-user installation is supported; do not expose it as an authenticated multi-user server.
+
+Use **Import corrected version** to attach a new immutable copy to an existing document, optionally making
+it the current reply. Old citations continue to open their original bytes. **Reset view** clears navigation
+and transient results without deleting saved work. Set `VAIDH_DEMO=1` before launching Streamlit to use
+the separate `.vaidh/demo-workspace/`; its **Reset demo** action clears only demo records. Tests use
+`VAIDH_WORKSPACE_DIR` to keep their temporary databases separate from real work.
+
+Meeting review supports role corrections, optional notes, restore-original events, conflict detection,
+Model minutes / Reviewed minutes, JSON audit export and Markdown minute export. Neither transcript text
+nor original model predictions are edited. Reviews are bound to matter, meeting, source hash and model hash;
+reviews from a different source/model remain stored but are not silently carried forward.
+
+Offline experiments retain the original model and benchmark files:
+
+```powershell
+.\.venv\Scripts\python.exe -m vaidh.improvements --task search
+.\.venv\Scripts\python.exe -m vaidh.improvements --task meeting
+.\.venv\Scripts\python.exe -m vaidh.export_reviews
+```
+
+Results and isolated checkpoints live under `.vaidh/improvements/`. Search compares fused sparse, dense
+and short-window candidates with budgets 20/50/100 and reranker weights 0.5/1.0. Selection is development-only;
+public Q02/Q06 results never drive query-specific rules. A profile is offered as Improved Hybrid only when
+development MRR improves without reducing Recall@5. The observed candidate recall rose to 0.96, but final
+development Recall@5 fell to 0.64 from 0.68, so this profile was not promoted.
+
+Meeting experiments compare neighboring spans against neighboring speaker turns with the fixed training
+settings and token budget. A new checkpoint is activated only for strictly better development macro-F1;
+public evaluation follows frozen selection. Diagnostics shows the profile, and the original evaluation CLI
+continues evaluating the original checkpoint. Review exports include only matching train-split sources;
+Client A/public-evaluation corrections are excluded and nothing is automatically added to model training.
+
+The measured speaker-turn run selected epoch 8 with development macro-F1 **0.8054**, versus **0.7884**
+for neighboring spans. Frozen public macro-F1 was **0.8362**, versus the original **0.8113**. Selection
+activated the new checkpoint based solely on development results. Original training/evaluation artifacts
+are retained under `.vaidh/meetings/`; active experiment profiles and per-class/public predictions are
+under `.vaidh/improvements/`.
+
+Workspace databases, uploads and raw correction exports are excluded from submission bundles. Experiments
+and immutable model checkpoints are included. Existing ZIPs/reports describe their original build; rerun the
+submission builder and fresh-copy checker when a new archive is needed.
+
 Vaidh is a local applied AI project for legal document review and research. It is designed to help a user compare what parties say, find relevant material in a supplied legal corpus, and open the source behind each result.
 
 **Project status** — Phases 1–6 engineering is implemented: PDF/OCR intake, research, reranking, meeting intelligence, claim checking, measured optimization and regression verification. Submission tooling builds the report and code ZIP. The genuine demo recording, handwritten-answer scan, uploads and final form submission remain manual steps.

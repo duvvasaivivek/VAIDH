@@ -7,7 +7,7 @@ from pathlib import Path
 import streamlit as st
 
 from vaidh.meeting_minutes import checked_predictions, generate_minutes
-from vaidh.meeting_model import MeetingPredictor, checkpoint_digest
+from vaidh.meeting_model import MeetingPredictor, checkpoint_digest, model_home
 from vaidh.meetings import ARTIFACT_DIR, CONTEXT, LABELS, client_meeting
 
 
@@ -15,6 +15,11 @@ LOG = logging.getLogger(__name__)
 
 
 def clear_meeting() -> None:
+    if isinstance(st.session_state.get('workspace_source'), tuple):
+        st.session_state.pop('workspace_source', None)
+    for key in list(st.session_state):
+        if str(key).startswith('review-'):
+            st.session_state.pop(key, None)
     st.session_state.pop('meeting_run', None)
     st.session_state.pop('meeting_source', None)
 
@@ -31,6 +36,7 @@ def _model_digest(path: Path, updated_ns: int) -> str:
 
 def _open_source(matter: str, source_hash: str, span_id: str) -> None:
     st.session_state.meeting_source = (matter, source_hash, span_id)
+    st.session_state.workspace_source = (matter, source_hash, span_id)
 
 
 def _saved_predictions(root: Path, meeting, digest: str) -> list[dict] | None:
@@ -66,18 +72,30 @@ def _evaluation(root: Path, digest: str) -> None:
 
 def show_meeting(root: Path, matter: str | None) -> None:
     st.header('Meeting minutes')
-    if matter != 'matter-a':
+    if matter is None:
         clear_meeting()
         st.info('No meeting is available in this evidence scope.')
         return
     try:
-        meeting = client_meeting(root, matter)
-        path = root / ARTIFACT_DIR
+        store = st.session_state.get('workspace_store')
+        from vaidh.transcripts import import_transcript
+        if store:
+            import_transcript(store, matter)
+        options = {'Client A preparation meeting': None} if matter == 'matter-a' else {}
+        if store:
+            options.update({f'{r["title"]} · {r["id"][-8:]}': r['id'] for r in store.transcripts(matter)})
+        if not options:
+            clear_meeting()
+            st.info('No meeting is available in this evidence scope. Import a transcript above.')
+            return
+        selected = st.selectbox('Meeting', list(options), key=f'meeting-selection-{matter}', on_change=clear_meeting)
+        meeting = store.transcript(matter, options[selected]) if options[selected] else client_meeting(root, matter)
+        path = model_home(root)
         metadata = json.loads((path / 'training.json').read_text(encoding='utf-8'))
         checkpoint_stat = (path / 'model/model.safetensors').stat()
         digest = _model_digest(path / 'model', checkpoint_stat.st_mtime_ns)
         if (not metadata.get('complete') or metadata['selected_model_sha256'] != digest
-                or metadata['labels'] != list(LABELS) or metadata['context'] != CONTEXT):
+                or metadata['labels'] != list(LABELS) or metadata['context'].get('version') != CONTEXT['version']):
             raise ValueError('The meeting model is incomplete or incompatible. Rerun training.')
         key = (matter, meeting.source_sha256, digest)
         run = st.session_state.get('meeting_run')
@@ -89,7 +107,7 @@ def show_meeting(root: Path, matter: str | None) -> None:
             if predictions:
                 run = {'key': key, 'predictions': predictions, 'minutes': generate_minutes(meeting, predictions)}
                 st.session_state.meeting_run = run
-        st.caption(f'Client A preparation meeting · {meeting.meeting_date}. '
+        st.caption(f'{selected} · {meeting.meeting_date}. '
                    'Minutes use predicted roles and exact transcript excerpts. Statements remain attributed assertions.')
         if st.button('Re-run meeting model' if run else 'Generate meeting minutes', key='meeting-predict'):
             with st.spinner('Classifying meeting spans on the CPU...'):
@@ -99,6 +117,10 @@ def show_meeting(root: Path, matter: str | None) -> None:
                 run = {'key': key, 'predictions': predictions, 'minutes': generate_minutes(meeting, predictions)}
                 st.session_state.meeting_run = run
         if run:
+            from vaidh.meeting_review import show_review
+            store = st.session_state.get('workspace_store')
+            if store:
+                run = show_review(store, meeting, digest, run)
             minutes, transcript = st.columns([3, 2])
             with minutes:
                 st.subheader('Source-linked minutes')

@@ -13,7 +13,7 @@ def evaluate(root: Path, device: str = 'cpu') -> dict:
     from transformers import AutoModelForSequenceClassification
 
     output = root / ARTIFACT_DIR
-    predictor = MeetingPredictor(root)
+    predictor = MeetingPredictor(root, use_active=False)
     training = predictor.metadata
     if any(split_fingerprint(root, split) != digest for split, digest in training['split_sha256'].items()):
         raise ValueError('The training or development annotations changed; retrain before evaluation.')

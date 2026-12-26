@@ -58,6 +58,10 @@ class ClaimRuleTest(unittest.TestCase):
 
 @unittest.skipUnless((ROOT / 'data/document_manifest.json').is_file(), 'requires local assessment data')
 class ClaimIntegrationTest(unittest.TestCase):
+    def setUp(self):
+        from isolation import isolate
+        isolate(self)
+
     @classmethod
     def setUpClass(cls):
         cls.catalog = Catalog(ROOT)

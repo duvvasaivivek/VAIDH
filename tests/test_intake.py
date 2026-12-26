@@ -14,6 +14,10 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @unittest.skipUnless((ROOT / 'data/document_manifest.json').is_file(), 'requires local assessment data')
 class IntakeTest(unittest.TestCase):
+    def setUp(self):
+        from isolation import isolate
+        isolate(self)
+
     @classmethod
     def setUpClass(cls):
         cls.catalog = Catalog(ROOT)

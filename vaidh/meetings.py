@@ -109,13 +109,21 @@ def client_meeting(root: Path, matter: str | None) -> Meeting:
     return _meeting(root, row, entry)
 
 
-def contextual_inputs(meeting: Meeting) -> list[tuple[str, str]]:
+def contextual_inputs(meeting: Meeting, context=None) -> list[tuple[str, str]]:
     """Only source text and speakers enter the model; IDs/labels/splits never do."""
     result = []
-    radius, limit = CONTEXT['radius'], CONTEXT['characters_per_side']
+    context = context or CONTEXT
+    radius, limit = context['radius'], context['characters_per_side']
     for i, span in enumerate(meeting.spans):
         before = ' '.join(f'{s.speaker}: {s.text}' for s in meeting.spans[max(0, i - radius):i])[-limit:]
         after = ' '.join(f'{s.speaker}: {s.text}' for s in meeting.spans[i + 1:i + radius + 1])[:limit]
+        if context.get('strategy') == 'turns':
+            turns = list(dict.fromkeys(s.turn_id for s in meeting.spans))
+            position = turns.index(span.turn_id)
+            prior = set(turns[max(0, position - radius):position])
+            following = set(turns[position + 1:position + radius + 1])
+            before = ' '.join(f'{s.speaker}: {s.text}' for s in meeting.spans if s.turn_id in prior)[-limit:]
+            after = ' '.join(f'{s.speaker}: {s.text}' for s in meeting.spans if s.turn_id in following)[:limit]
         result.append((f'{span.speaker}: {span.text}', f'Before: {before}\nAfter: {after}'))
     return result
 

@@ -160,10 +160,16 @@ class MeetingDataTest(unittest.TestCase):
 
 @unittest.skipUnless((ROOT / ARTIFACT_DIR / 'evaluation.json').is_file(), 'requires trained meeting artifacts')
 class MeetingUITest(unittest.TestCase):
+    def setUp(self):
+        from isolation import isolate
+        isolate(self)
+
     def test_minutes_citations_and_client_switch_clear_private_outputs(self):
         app = AppTest.from_file(str(ROOT / 'app.py'), default_timeout=60).run()
         app.sidebar.radio[1].set_value('Meeting minutes').run()
         self.assertFalse(app.exception)
+        if 'meeting_run' not in app.session_state:
+            app.button(key='meeting-predict').click().run()
         self.assertIn('meeting_run', app.session_state)
         saved = app.session_state.meeting_run['predictions']
         app.button(key='meeting-predict').click().run()

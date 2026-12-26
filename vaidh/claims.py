@@ -148,7 +148,7 @@ def assess(claim: str, source: SourceSpan | Passage, source_kind: str) -> Check:
         return Check('unsupported', 'The passage does not support the statement with the claimed polarity.', 'polarity_mismatch', source)
     if re.search(r'\bonly\b', claim, re.IGNORECASE) and not re.search(r'\bonly\b', text, re.IGNORECASE):
         return Check('unsupported', 'The passage does not establish the limiting word “only”.', 'qualification_not_established', source)
-    attribution = re.search(r'\b(?:petition(?:er)?|reply|response|respondent|note)\b[^.]{0,35}\b'
+    attribution = re.search(r'\b(?:petition(?:er)?|reply|response|respondent|note|document)\b[^.]{0,35}\b'
                             r'(?:says?|states?|asserts?|claims?|reports?)\b', claim, re.IGNORECASE)
     if source_kind != 'public' and not attribution:
         return Check('unsupported', 'A party assertion does not independently establish that payment occurred.', 'assertion_not_proof', source)

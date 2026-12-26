@@ -21,9 +21,16 @@ from vaidh.retrieval_refinement import (CANDIDATE_LABELS, PROFILE_PATH, PUBLIC_P
 from vaidh.search import METHODS, Corpus, Filters, Passage
 from vaidh.search_index import dense_available, index_path, load_corpus, open_index
 from vaidh.short_windows import ShortWindowIndex, window_path
+from vaidh.strong_search import HOME as SEMANTIC_HOME, METHOD as SEMANTIC_METHOD, active_profile, run_search
 
 
 LOG = logging.getLogger(__name__)
+
+
+@st.cache_resource
+def _semantic_scorer(root: Path, weights_updated_ns: int):
+    from vaidh.strong_search import SemanticScorer
+    return SemanticScorer(root)
 
 
 @st.cache_resource
@@ -48,6 +55,7 @@ def clear_research() -> None:
 
 def _choose_source(source: Passage) -> None:
     st.session_state.legal_source = source
+    st.session_state.workspace_source = source
 
 
 def _source_button(label: str, source: Passage, key: str) -> None:
@@ -97,8 +105,17 @@ def _form(root: Path, catalog: Catalog, matter: str | None, corpus: Corpus, mode
         if (profile and profile not in (Profile('hybrid', 0.0), Profile('hybrid', 1.0))
                 and (profile.candidates not in WINDOW_POLICIES or window_path(root, corpus).is_file())):
             available_methods += (REFINED_METHOD,)
+    improvement_path = root / '.vaidh/improvements/search-profile.json'
+    if dense_ready and models and improvement_path.is_file():
+        candidate_profile = json.loads(improvement_path.read_text())
+        if (candidate_profile.get('promoted') and candidate_profile['corpus_fingerprint'] == corpus.fingerprint
+                and candidate_profile['models_digest'] == models.digest and window_path(root, corpus).is_file()):
+            available_methods += ('Improved Hybrid',)
     if not dense_ready:
         st.caption('Dense and Hybrid need the local MiniLM model and index. Run python -m vaidh.search_index --download.')
+    semantic_profile = active_profile(root, corpus) if dense_ready else None
+    if semantic_profile:
+        available_methods += (SEMANTIC_METHOD,)
     with st.form('legal-search'):
         if input_type == 'Typed question':
             question = st.text_input('Research question', max_chars=500, key=f'legal-query-{matter}')
@@ -111,7 +128,11 @@ def _form(root: Path, catalog: Catalog, matter: str | None, corpus: Corpus, mode
         else:
             st.caption('The app derives the question from the petition and searches the shared library.')
         first, second = st.columns(2)
-        method = first.selectbox('Search method', available_methods, index=2 if dense_ready else 0)
+        method = first.selectbox('Search method', available_methods,
+                                 index=len(available_methods)-1 if available_methods[-1] in ('Improved Hybrid', SEMANTIC_METHOD) else (2 if dense_ready else 0))
+        if semantic_profile:
+            st.caption('Semantic Hybrid uses a local cross-encoder reranker. It can take longer on the CPU; '
+                       'all original methods remain available.')
         use_graph = second.checkbox('Compare graph off and on (Hybrid)', value=False, disabled=not dense_ready)
         if input_type == 'Typed question':
             with st.expander('Search filters'):
@@ -124,6 +145,7 @@ def _form(root: Path, catalog: Catalog, matter: str | None, corpus: Corpus, mode
                 end_date = right.text_input('Decision date to', placeholder='YYYY-MM-DD')
         submitted = st.form_submit_button('Search')
 
+    improvement_path = root / '.vaidh/improvements/search-profile.json'
     if not submitted:
         return
     clear_research()
@@ -146,10 +168,26 @@ def _form(root: Path, catalog: Catalog, matter: str | None, corpus: Corpus, mode
         modified_at = dense_path.stat().st_mtime_ns if dense and dense_path.is_file() else 0
         with st.spinner('Searching the legal library…'):
             index = _search_index(root, dense, modified_at)
-            retrieval_method = 'Hybrid' if method in (RERANKED_METHOD, REFINED_METHOD) else method
+            retrieval_method = 'Hybrid' if method in (RERANKED_METHOD, REFINED_METHOD, 'Improved Hybrid', SEMANTIC_METHOD) else method
             retrieval_methods = METHODS if method == REFINED_METHOD else (retrieval_method,)
             ranked = index.rank(question, filters, retrieval_methods)
             baseline = ranked[retrieval_method]
+            if method == SEMANTIC_METHOD and semantic_profile:
+                weights = root / SEMANTIC_HOME / 'model/model.safetensors'
+                scorer = _semantic_scorer(root, weights.stat().st_mtime_ns)
+                windows = _window_index(root, window_path(root, corpus).stat().st_mtime_ns)
+                baseline = run_search(question, index.rank(question, filters), index, windows, scorer, semantic_profile)
+            if method == 'Improved Hybrid' and improvement_path.is_file():
+                profile_row = json.loads(improvement_path.read_text())
+                if (profile_row.get('promoted') and profile_row['corpus_fingerprint'] == corpus.fingerprint
+                        and models and profile_row['models_digest'] == models.digest):
+                    from vaidh.improvements import next_pool
+                    windows = _window_index(root, window_path(root, corpus).stat().st_mtime_ns)
+                    expanded = index.rank(question, filters)
+                    pool = next_pool(profile_row.get('policy', 'fusion'), expanded,
+                                     windows.contributions(question, expanded['Hybrid'], index), profile_row['budget'], question, index)
+                    baseline = blend(pool, score_pool(question, pool, RelevanceFeatures(index), models.variants[models.preferred]),
+                                     profile_row['weight'])
             graph = method == 'Hybrid' and use_graph
             after, paths = LegalGraph(corpus).expand(question, filters, baseline) if graph else (baseline, [])
             orders = {}
@@ -176,6 +214,13 @@ def _form(root: Path, catalog: Catalog, matter: str | None, corpus: Corpus, mode
                 'preferred_reranker': VARIANT_LABELS[models.preferred] if orders else '',
                 'refinement': CANDIDATE_LABELS[profile.candidates] if method == REFINED_METHOD and profile else '',
             }
+            if catalog.store:
+                from vaidh.search_index import MODEL_REVISION
+                st.session_state.legal_run['corpus_fingerprint'] = corpus.fingerprint
+                st.session_state.legal_run['model_revision'] = MODEL_REVISION
+                st.session_state.legal_run['semantic_profile'] = semantic_profile if method == SEMANTIC_METHOD else None
+                st.session_state.legal_run['reranker_digest'] = models.digest if models else None
+                catalog.store.save(matter, 'research', question[:90], st.session_state.legal_run)
     except FileNotFoundError as error:
         st.error(str(error))
     except ValueError as error:

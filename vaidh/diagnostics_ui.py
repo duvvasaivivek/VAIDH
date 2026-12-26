@@ -36,6 +36,26 @@ def simulate_failure(root: Path, matter: str | None) -> dict:
 
 def show_diagnostics(root: Path, matter: str | None) -> None:
     st.header('Checks & performance')
+    semantic_report = root / '.vaidh/semantic-search/evaluation.json'
+    if semantic_report.is_file():
+        with st.expander('Semantic reranker evaluation'):
+            semantic = json.loads(semantic_report.read_text())
+            st.write(semantic['mean'])
+            st.write('Development-selected profile:', semantic['profile'])
+            st.caption(semantic['limitations'])
+    for name in ('search', 'meeting'):
+        path = root / '.vaidh/improvements' / f'{name}-profile.json'
+        if path.is_file():
+            with st.expander(f'{name.capitalize()} development-selected experiment'):
+                st.json(json.loads(path.read_text()))
+                evaluation = root / '.vaidh/improvements' / f'{name}-evaluation.json'
+                if evaluation.is_file():
+                    data = json.loads(evaluation.read_text())
+                    if name == 'meeting':
+                        st.write(f'Frozen public macro-F1: {data["macro_f1"]:.4f}')
+                        st.dataframe(data['per_class'], hide_index=True)
+                    else:
+                        st.write(data['mean'])
     try:
         report = json.loads((root / REPORT_PATH).read_text(encoding='utf-8'))
         st.subheader('Full-corpus search benchmark')

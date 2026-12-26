@@ -57,16 +57,17 @@ def generate_minutes(meeting: Meeting, predictions: list[dict]) -> dict:
     action_turns = set()
     for span in meeting.spans:
         label = predicted[span.span_id]['label']
-        predicted_label = label
+        predicted_label = predicted[span.span_id].get('original_label', label)
+        human_reviewed = 'original_label' in predicted[span.span_id]
         turn = turns[span.turn_id]
         recorded_action = next((item for item in turn if re.search(
             r'\b(?:recording|record|recorded)\s+(?:this|that|it)\s+as\s+an?\s+action\b', item.text, re.IGNORECASE)), None)
-        resolution = None
+        resolution = 'Role supplied by reviewer; original model role retained.' if human_reviewed else None
         # Explicit source statements can resolve downstream structure without changing model predictions or scores.
-        if re.match(r'\s*Decision\s*:', span.text, re.IGNORECASE):
+        if not human_reviewed and re.match(r'\s*Decision\s*:', span.text, re.IGNORECASE):
             label = 'DECISION'
             resolution = 'The source explicitly records a decision.'
-        elif (recorded_action and label == 'RECOMMENDATION'
+        elif (not human_reviewed and recorded_action and label == 'RECOMMENDATION'
               and re.search(r'\b(?:ask|request|collect|obtain|prepare|send|update)\b', span.text, re.IGNORECASE)):
             label = 'ACTION_ITEM'
             resolution = 'The same turn explicitly records this work as an action.'

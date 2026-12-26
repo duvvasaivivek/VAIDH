@@ -20,8 +20,8 @@ def metrics(targets: list[int], predictions: list[int]) -> dict:
             'confusion_matrix': confusion_matrix(targets, predictions, labels=list(range(len(LABELS)))).tolist()}
 
 
-def tokenize(tokenizer, meetings: list[Meeting]):
-    pairs = [pair for meeting in meetings for pair in contextual_inputs(meeting)]
+def tokenize(tokenizer, meetings: list[Meeting], context=None):
+    pairs = [pair for meeting in meetings for pair in contextual_inputs(meeting, context)]
     if not pairs:
         raise ValueError('No meeting spans to classify.')
     return tokenizer([p[0] for p in pairs], [p[1] for p in pairs], padding=True,
@@ -47,15 +47,27 @@ def checkpoint_digest(path: Path) -> str:
     return sha256((path / 'model.safetensors').read_bytes()).hexdigest()
 
 
+def model_home(root):
+    profile = root / '.vaidh/improvements/meeting-profile.json'
+    if profile.is_file():
+        row = json.loads(profile.read_text())
+        if row.get('promoted'):
+            path = (root / row['directory']).resolve()
+            if not path.is_relative_to((root / '.vaidh/improvements').resolve()):
+                raise ValueError('Invalid model profile path.')
+            return path
+    return root / ARTIFACT_DIR
+
+
 class MeetingPredictor:
-    def __init__(self, root: Path):
+    def __init__(self, root: Path, use_active: bool = True):
         import torch
         from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
-        path = root / ARTIFACT_DIR
+        path = model_home(root) if use_active else root / ARTIFACT_DIR
         self.metadata = json.loads((path / 'training.json').read_text(encoding='utf-8'))
         if (not self.metadata.get('complete') or self.metadata['labels'] != list(LABELS)
-                or self.metadata['context'] != CONTEXT):
+                or self.metadata['context'].get('version') != CONTEXT['version']):
             raise ValueError('The meeting model uses an incompatible label mapping or context rule.')
         self.digest = checkpoint_digest(path / 'model')
         if self.digest != self.metadata['selected_model_sha256']:
@@ -68,7 +80,7 @@ class MeetingPredictor:
             raise ValueError('The checkpoint label IDs differ from the supplied schema.')
 
     def classify(self, meeting: Meeting) -> list[dict]:
-        encoded = tokenize(self.tokenizer, [meeting])
+        encoded = tokenize(self.tokenizer, [meeting], self.metadata['context'])
         labels, confidences = predict(self.model, encoded)
         return [{'span_id': span.span_id, 'label': LABELS[label], 'confidence': confidence}
                 for span, label, confidence in zip(meeting.spans, labels, confidences)]

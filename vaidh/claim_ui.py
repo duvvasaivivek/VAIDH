@@ -27,6 +27,7 @@ def _corpus(root: Path):
 
 def _open_source(source) -> None:
     st.session_state.claim_source = source
+    st.session_state.workspace_source = source
 
 
 def _show_source(catalog: Catalog, matter: str | None) -> None:
@@ -81,6 +82,8 @@ def show_claims(root: Path, catalog: Catalog, matter: str | None) -> None:
     if st.button('Check statement', key='claim-check', disabled=not claim.strip() or citation is None):
         result = check_claim(claim, catalog, _corpus(root), matter, citation)
         st.session_state.claim_run = {'matter': matter, 'claim': claim, 'result': result}
+        if catalog.store:
+            catalog.store.save(matter, 'claim', claim[:90], st.session_state.claim_run)
     run = st.session_state.get('claim_run')
     if run and run['matter'] == matter:
         result = run['result']

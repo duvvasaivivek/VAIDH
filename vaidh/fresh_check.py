@@ -26,10 +26,17 @@ def fresh_check(root: Path) -> dict:
     if any(sha256((destination / name).read_bytes()).hexdigest() != digest for name, digest in checksums.items()):
         raise ValueError('An extracted payload hash differs from its manifest.')
     environment = dict(os.environ, HF_HUB_OFFLINE='1', TRANSFORMERS_OFFLINE='1',
+                       VAIDH_DEMO='0',
+                       VAIDH_WORKSPACE_DIR=str(destination / '.vaidh/workspace'),
                        HF_HOME=str(destination / '.vaidh/empty-huggingface-cache'), PYTHONUNBUFFERED='1')
     for key in ('HF_TOKEN', 'HUGGING_FACE_HUB_TOKEN', 'OPENAI_API_KEY', 'PYTHONPATH'):
         environment.pop(key, None)
     commands = [
+        ('empty-workspace', [sys.executable, '-X', 'utf8', '-c',
+            'from pathlib import Path; from vaidh.workspace import Workspace; '
+            'p=Path(".vaidh/workspace"); assert not p.exists(); w=Workspace(p); '
+            'assert not w.history("matter-a") and not w.documents("matter-a"); '
+            'print("Live workspace excluded; empty workspace initialized.")']),
         ('bundled-model', [sys.executable, '-X', 'utf8', '-c',
                            'from pathlib import Path; import vaidh.search_index as m; '
                            'assert Path(m.__file__).resolve().is_relative_to(Path.cwd()); '

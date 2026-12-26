@@ -21,4 +21,4 @@ These are typed factual notes, not the required handwritten submission. Verify t
 
 9. A current reply states 30 March; its old v1 citation still opens 28 March. After selecting B, its note states INR 160,000, 7 April 2026. Catalog.get checks matter ownership; app.clear_matter_context clears private sources, minutes, claims and page/preview caches. See tests/test_intake.py and tests/test_claims.py scope-switch checks.
 
-10. NumPy BM25 arithmetic replaces per-posting Python loops in SparseIndex.scores. CPU Hybrid mean latency 69.65 → 58.62 ms; sampled peak RSS 804.6 → 802.7 MiB. Each version uses ten warmups then 3×10 measured queries, no result cache. All top-five orders and 0.550/0.360 quality match; vaidh.benchmark and .vaidh/performance.json include tail latency and limitations.
+10. NumPy BM25 arithmetic replaces per-posting Python loops in SparseIndex.scores. CPU Hybrid mean latency 82.88 → 79.27 ms; sampled peak RSS 804.0 → 803.8 MiB. Each version uses ten warmups then 3×10 measured queries, no result cache. All top-five orders and 0.550/0.360 quality match; vaidh.benchmark and .vaidh/performance.json include tail latency and limitations.

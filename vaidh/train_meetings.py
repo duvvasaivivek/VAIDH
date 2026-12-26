@@ -13,7 +13,8 @@ from vaidh.meetings import ARTIFACT_DIR, CONTEXT, LABELS, load_split, split_fing
 from vaidh.search_index import MODEL_NAME, MODEL_REVISION, model_snapshot
 
 
-def train(root: Path, epochs: int = 8, batch_size: int = 24, device: str = 'cpu', seed: int = 42) -> dict:
+def train(root: Path, epochs: int = 8, batch_size: int = 24, device: str = 'cpu', seed: int = 42,
+          output_dir: Path | None = None) -> dict:
     os.environ.setdefault('CUBLAS_WORKSPACE_CONFIG', ':4096:8')
     import torch
     import transformers
@@ -44,7 +45,7 @@ def train(root: Path, epochs: int = 8, batch_size: int = 24, device: str = 'cpu'
         label2id={name: i for i, name in enumerate(LABELS)}, local_files_only=True).to(device)
     train_encoded = tokenize(tokenizer, train_meetings)
     dev_encoded = tokenize(tokenizer, dev_meetings)
-    output = root / ARTIFACT_DIR
+    output = output_dir or root / ARTIFACT_DIR
     output.mkdir(parents=True, exist_ok=True)
     tokenizer.save_pretrained(output / 'initial')
     model.save_pretrained(output / 'initial', safe_serialization=True)

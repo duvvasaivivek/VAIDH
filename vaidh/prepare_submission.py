@@ -271,9 +271,9 @@ def bundle(root: Path) -> Path:
         for path in (root / directory).rglob('*'):
             if '__pycache__' not in path.parts and path.suffix not in ('.pyc', '.pyo'):
                 add(path, str(path.relative_to(root)))
-    for directory in ('reranker', 'retrieval-refinement', 'meetings', 'ocr/tessdata'):
+    for directory in ('reranker', 'retrieval-refinement', 'meetings', 'improvements', 'semantic-search', 'ocr/tessdata'):
         for path in (root / '.vaidh' / directory).rglob('*'):
-            if path.name != 'fresh-copy-check.json':
+            if path.name not in ('fresh-copy-check.json', 'training-review-candidates.json'):
                 add(path, str(path.relative_to(root)))
     for pattern in ('*.npy', '*evaluation.json', 'performance*.json', 'performance*.log', 'verification.*'):
         for path in (root / '.vaidh').glob(pattern):

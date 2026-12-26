@@ -1,6 +1,8 @@
 """Vaidh's local document intake and evidence-review UI."""
 
 import logging
+import os
+import sqlite3
 from pathlib import Path
 
 import streamlit as st
@@ -12,6 +14,7 @@ from vaidh.evidence import Field, entities, payment_claim
 from vaidh.meeting_ui import clear_meeting, show_meeting
 from vaidh.pdf import OcrError, PageText, SourceSpan, extract_page, page_count, render_page
 from vaidh.research_ui import clear_research, show_research
+from vaidh.workspace import Workspace
 
 
 ROOT = Path(__file__).resolve().parent
@@ -24,6 +27,10 @@ def clear_source() -> None:
 
 
 def clear_matter_context() -> None:
+    for key in list(st.session_state):
+        if str(key).startswith(('review-',)):
+            st.session_state.pop(key, None)
+    st.session_state.pop('workspace_source', None)
     clear_source()
     clear_research()
     clear_meeting()
@@ -35,6 +42,7 @@ def clear_matter_context() -> None:
 
 def open_source(source: SourceSpan) -> None:
     st.session_state.source_span = source
+    st.session_state.workspace_source = source
 
 
 def get_page(document: Document, page: int, mode: str = 'Automatic') -> PageText:
@@ -58,12 +66,34 @@ def field_button(column, field: Field, key: str) -> None:
 
 def compare_payments(catalog: Catalog, matter: str) -> None:
     st.header('Payment comparison')
-    if matter == 'matter-a':
+    documents = catalog.list_for(matter)
+    if len(documents) < 2:
+        st.info('Upload at least two PDFs to compare their payment assertions.')
+        return
+    flexible = st.checkbox('Choose any PDF pair', value=matter not in ('matter-a', 'matter-b'), key=f'flexible-{matter}')
+    left_page = right_page = 1
+    if flexible:
+        by_key = {f'{d.key.document_id}|{d.key.version}': d for d in documents}
+        keys = list(by_key)
+        previous = catalog.store.setting(matter, 'comparison', {}) if catalog.store else {}
+        left_id = st.selectbox('First PDF', keys, index=keys.index(previous.get('left')) if previous.get('left') in keys else 0,
+                               format_func=lambda k: f'{by_key[k].filename} · {by_key[k].key.version}', key=f'compare-left-{matter}')
+        choices = [k for k in keys if k != left_id]
+        right_id = st.selectbox('Second PDF', choices, index=choices.index(previous.get('right')) if previous.get('right') in choices else 0,
+                                format_func=lambda k: f'{by_key[k].filename} · {by_key[k].key.version}', key=f'compare-right-{matter}')
+        left, right = by_key[left_id], by_key[right_id]
+        left_page = st.selectbox('First PDF physical page', left.pages, key=f'compare-page-left-{matter}-{left_id}')
+        right_page = st.selectbox('Second PDF physical page', right.pages, key=f'compare-page-right-{matter}-{right_id}')
+        if catalog.store:
+            catalog.store.set_setting(matter, 'comparison', {'left':left_id,'right':right_id})
+    elif matter == 'matter-a':
         left = next(doc for doc in catalog.list_for(matter) if doc.key.document_id == 'matter-a-petition')
         responses = [doc for doc in catalog.list_for(matter) if doc.key.document_id == 'matter-a-response']
         initial = next(doc for doc in responses if doc.active_at_start)
         versions = {doc.key.version: doc for doc in responses}
         if 'active_reply' not in st.session_state:
+            st.session_state.active_reply = catalog.store.setting(matter, 'active_reply', initial.key.version) if catalog.store else initial.key.version
+        if st.session_state.active_reply not in versions:
             st.session_state.active_reply = initial.key.version
         version = st.selectbox(
             'Reply used for comparison',
@@ -73,6 +103,8 @@ def compare_payments(catalog: Catalog, matter: str) -> None:
             key='reply_version',
         )
         st.session_state.active_reply = version
+        if catalog.store:
+            catalog.store.set_setting(matter, 'active_reply', version)
         right = versions[version]
         if right.key != initial.key:
             previous_source = payment_claim(get_page(initial, 1)).date.source
@@ -82,7 +114,7 @@ def compare_payments(catalog: Catalog, matter: str) -> None:
         docs = {doc.key.document_id: doc for doc in catalog.list_for(matter)}
         left, right = docs['matter-b-note'], docs['matter-b-response']
 
-    first, second = (payment_claim(get_page(document, 1)) for document in (left, right))
+    first, second = payment_claim(get_page(left, left_page)), payment_claim(get_page(right, right_page))
     st.caption('The table records what each document asserts. Select a value to inspect its evidence.')
     labels = st.columns([1, 2, 2, 1])
     for column, title in zip(labels, ('Field', left.title, right.title, 'Comparison')):
@@ -104,13 +136,33 @@ def import_panel(catalog: Catalog, matter: str | None) -> None:
         language = st.radio('Language', ['en', 'hi'], format_func={'en': 'English', 'hi': 'Hindi'}.get,
                             horizontal=True, key=f'import-language-{matter}')
         file = st.file_uploader('PDF file', type=['pdf'], max_upload_size=25, key=f'upload-{matter}')
+        revise = st.checkbox('Import corrected version', key=f'revise-{matter}')
+        previous = None
+        if revise:
+            candidates = [d for d in catalog.list_for(matter) if d.key.version.startswith('v')]
+            if candidates:
+                previous = st.selectbox('Document being revised', candidates, format_func=lambda d: d.filename,
+                                        key=f'revision-target-{matter}')
+            else:
+                st.info('No versioned document is available to revise.')
+        make_current = st.checkbox('Use corrected reply now', value=True, key=f'make-current-{matter}') if revise else False
         try:
             if st.button('Import PDF', disabled=file is None, key=f'import-{matter}'):
                 content = file.getvalue()
                 pages = page_count(content)
                 if not pages:
                     raise ValueError('The PDF is empty.')
-                document, duplicate = catalog.import_upload(file.name, content, matter, language, pages)
+                if revise:
+                    if previous is None:
+                        raise ValueError('Select a document being revised.')
+                    document = catalog.import_revision(previous.key, file.name, content, matter, language, pages)
+                    duplicate = False
+                    if make_current and previous.key.document_id == 'matter-a-response':
+                        catalog.store.set_setting(matter, 'active_reply', document.key.version)
+                        st.session_state.active_reply = document.key.version
+                        st.session_state.pop('reply_version', None)
+                else:
+                    document, duplicate = catalog.import_upload(file.name, content, matter, language, pages)
                 if duplicate:
                     st.success(f'{file.name} matches {document.filename}. Both names refer to the same source.')
                 else:
@@ -133,6 +185,9 @@ def import_panel(catalog: Catalog, matter: str | None) -> None:
 def show_page(catalog: Catalog, matter: str | None) -> None:
     st.header('Source viewer')
     documents = catalog.list_for(matter)
+    if not documents:
+        st.info('This matter has no PDFs yet. Import a PDF to open its source.')
+        return
     choices = {document.key: document for document in documents}
     selected = st.selectbox('Document', list(choices), format_func=lambda key: choices[key].filename,
                             key=f'document-{matter}', on_change=clear_source)
@@ -190,21 +245,61 @@ def main() -> None:
     st.title('Vaidh')
     if 'catalog' not in st.session_state:
         try:
-            st.session_state.catalog = Catalog(ROOT)
-        except (OSError, ValueError, KeyError) as error:
+            demo = os.environ.get('VAIDH_DEMO') == '1'
+            store = Workspace(Path(os.environ['VAIDH_WORKSPACE_DIR']) if os.environ.get('VAIDH_WORKSPACE_DIR') else
+                              ROOT / '.vaidh' / ('demo-workspace' if demo else 'workspace'))
+            st.session_state.catalog = Catalog(ROOT, store)
+            st.session_state.workspace_store = store
+        except (OSError, ValueError, KeyError, sqlite3.DatabaseError) as error:
             LOG.warning('load_pack failed (%s)', type(error).__name__)
             st.error('The local assessment pack could not be opened. Check the data directory and its manifests.')
             st.stop()
         st.session_state.page_cache = {}
         st.session_state.previews = {}
-    catalog = st.session_state.catalog
-    scope = st.sidebar.radio('Evidence scope', list(SCOPES), on_change=clear_matter_context)
-    matter = SCOPES[scope]
-    workspace = st.sidebar.radio('Workspace', ['Documents', 'Legal research', 'Meeting minutes', 'Claim support',
+    try:
+        catalog = Catalog(ROOT, st.session_state.catalog.store)
+        st.session_state.catalog = catalog
+    except (OSError, ValueError, KeyError, sqlite3.DatabaseError):
+        st.error('The saved workspace could not be loaded. Retain the database and restore a compatible backup.')
+        st.stop()
+    with st.sidebar.expander('Manage matters'):
+        new_name = st.text_input('New matter name', key='new-matter-name')
+        if st.button('Create matter', key='create-matter'):
+            try:
+                catalog.store.create_matter(new_name)
+                clear_matter_context()
+                st.session_state['evidence-scope'] = new_name.strip()
+                st.rerun()
+            except ValueError as error:
+                st.error(str(error))
+        managed = [m for m in catalog.store.matters(True) if m['id'] not in ('matter-a','matter-b')]
+        if managed:
+            selected = st.selectbox('Matter to manage', managed, format_func=lambda m: m['name'])
+            renamed = st.text_input('Matter name', value=selected['name'], key=f'matter-name-{selected["id"]}')
+            archived = st.checkbox('Archived', value=bool(selected['archived']), key=f'matter-archived-{selected["id"]}')
+            if st.button('Save matter changes'):
+                try:
+                    catalog.store.update_matter(selected['id'], renamed, archived)
+                    st.session_state.pop('evidence-scope', None)
+                    clear_matter_context()
+                    st.rerun()
+                except ValueError as error:
+                    st.error(str(error))
+    scopes = {m['name']:m['id'] for m in catalog.store.matters()}
+    scopes['Shared PDFs'] = None
+    scope = st.sidebar.radio('Evidence scope', list(scopes), key='evidence-scope', on_change=clear_matter_context)
+    matter = scopes[scope]
+    workspace = st.sidebar.radio('Workspace', ['Client workspace', 'Documents', 'Legal research', 'Meeting minutes', 'Claim support',
                                               'Checks & performance'])
-    if st.sidebar.button('Reset demo', key='reset-demo'):
+    if st.sidebar.button('Reset demo' if os.environ.get('VAIDH_DEMO') == '1' else 'Reset view', key='reset-demo'):
+        if os.environ.get('VAIDH_DEMO') == '1':
+            catalog.store.reset_demo()
         st.session_state.clear()
         st.rerun()
+    if workspace == 'Client workspace':
+        from vaidh.dashboard import show_dashboard
+        show_dashboard(ROOT, catalog, matter, import_panel, compare_payments, show_page)
+        return
     if workspace == 'Legal research':
         show_research(ROOT, catalog, matter)
         return
@@ -218,13 +313,13 @@ def main() -> None:
         from vaidh.diagnostics_ui import show_diagnostics
         show_diagnostics(ROOT, matter)
         return
-    st.sidebar.caption('New uploads stay in this session and scope.')
+    st.sidebar.caption('Documents and completed reviews are saved locally in this scope.')
     import_panel(catalog, matter)
     try:
         if matter is not None:
             compare_payments(catalog, matter)
         show_page(catalog, matter)
-        if matter == 'matter-a':
+        if matter is not None:
             with st.expander('Client meeting minutes'):
                 show_meeting(ROOT, matter)
     except (PermissionError, PdfiumError, ValueError) as error:
